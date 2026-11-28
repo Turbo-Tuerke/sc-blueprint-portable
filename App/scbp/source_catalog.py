@@ -15,6 +15,9 @@ from .mission_context import build_context, resolve_tokens
 
 SOURCE_SCHEMA = 14   # 11: translatedMissionLinks im _meta, 12: materialLocations (Fundorte aus mining_data), 13: ohne Launcher, 14: englische Vorlagen und Kontext
 KEY_TABLE_PATH = Path(__file__).resolve().parent / 'key_table.json'
+# 6.0.13: Prüfsummen der englischen Texte früherer Builds (keine Texte), für Installationen ohne deren Dateien.
+# Erzeugt von tools/translation-baseline.py.
+BASELINE_PATH = Path(__file__).resolve().parent / 'translation_baseline.json'
 # Katalogfelder, die beim Neubau aus dem vorherigen Snapshot erhalten bleiben (Beschreibung, Werte).
 CATALOG_FIELDS = ('descKey','description','divider','fix','grade','itemType','manufacturer','size')
 
@@ -124,7 +127,7 @@ def material_locations(mining):
 # Englische Felder, die nur im vollständigen Auftrag stehen (nicht in den kompakten Item-Verweisen)
 EN_DETAIL = {'description','titleTemplate','descriptionTemplate','missionContext'}
 
-def input_fingerprint(crafting, profiles, contracts, language, seed, limit, fixed=None):
+def input_fingerprint(crafting, profiles, contracts, language, seed, limit, fixed=None, baseline=None):
     # Only the retained identity map affects the next build, not the generated
     # timestamp or mission links of the previous snapshot.
     identities=sorted((str(i.get('blueprint',{}).get('entityClass','')).lower(),i.get('ini','')) for i in seed.get('items',[]) if i.get('blueprint',{}).get('entityClass'))
@@ -133,6 +136,8 @@ def input_fingerprint(crafting, profiles, contracts, language, seed, limit, fixe
     for value in (SOURCE_SCHEMA,crafting,profiles,contracts,language,identities,limit,sorted(fixed.items())):
         digest.update(json.dumps(value,sort_keys=True,ensure_ascii=False,separators=(',',':')).encode())
         digest.update(b'\n')
+    if baseline:digest.update(('carried:'+str((baseline if isinstance(baseline,dict) else baseline[0]).get('version'))).encode())
+    if isinstance(baseline,dict):digest.update(json.dumps(sorted(baseline.get('marks') or [])).encode())
     return digest.hexdigest()
 
 
@@ -165,7 +170,43 @@ def mission_hash(value):
     return result or '0'
 
 
-def build_snapshot(crafting, profiles, contracts, language, seed, limit=12, fixed=None):
+def key_texts(value, found=None):
+    """Sprachschlüssel -> englische Texte, die eine SCMDB-Datei dazu nennt ('@' = nur verwiesen, ohne Text)."""
+    found={} if found is None else found
+    if isinstance(value,dict):
+        for field,item in value.items():
+            if isinstance(item,str):
+                if field.endswith('Key') and item:
+                    base=field[:-6] if field.endswith('LocKey') else field[:-3]
+                    base={'desc':'description'}.get(base,base)
+                    found.setdefault(item.lstrip('@'),set()).add(text(value.get(base)) if isinstance(value.get(base),str) else '@')
+                elif item.startswith('@'):found.setdefault(item.lstrip('@'),set()).add('@')
+            else:key_texts(item,found)
+    elif isinstance(value,list):
+        for item in value:key_texts(item,found)
+    return found
+
+
+def text_marks(merged, items):
+    """Prüfsummen eines Builds: je Sprachschlüssel mit seinen englischen Texten, je Item mit seiner Beschreibung."""
+    mark=lambda *parts:hashlib.sha256(json.dumps(parts,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()[:16]
+    keys={k:mark('key',k,sorted(texts)) for k,texts in key_texts(items,key_texts(merged)).items()}
+    rows=[r for r in items.get('items') or [] if isinstance(r,dict)]
+    return keys,{str(r.get('entityClass','')).lower():mark('desc',str(r.get('entityClass','')).lower(),r.get('description')) for r in rows}
+
+
+def shipped_baseline(version, path=None):
+    marks=(read_json(Path(path) if path else BASELINE_PATH,{}) or {}).get('versions',{}).get(version)
+    return {'version':version,'marks':marks} if isinstance(marks,list) and marks else None
+
+
+def same_patch(a, b):
+    """'4.10.3-live.13220821' und '4.10.3-live.13165946': gleiche Spielversion, anderer Build."""
+    a,b=str(a or ''),str(b or '')
+    return a!=b and '.' in a and '.' in b and a.rsplit('.',1)[0]==b.rsplit('.',1)[0] and '-' in a.rsplit('.',1)[0]
+
+
+def build_snapshot(crafting, profiles, contracts, language, seed, limit=12, fixed=None, baseline=None):
     fixed=load_key_table() if fixed is None else fixed
     version=crafting.get('version')
     if not version or any(x.get('version')!=version for x in (profiles,contracts)):
@@ -175,13 +216,28 @@ def build_snapshot(crafting, profiles, contracts, language, seed, limit=12, fixe
     pending=None
     # Die Schluessel-Ableitung nutzt die Sprachdatei auch bei abweichendem Build (nur Schluesselnamen, keine Texte).
     language_keys=(language or {}).get('keys') or {}
+    carried=None;desc_unchanged=None
     if language and language.get('version')!=version:
-        pending={'expected':version,'found':str(language.get('version'))}
-        language=None
+        # 6.0.12: Hotfix-Build derselben Spielversion. baseline = (merged, crafting_items) des übersetzten Builds
+        # oder (6.0.13) dessen mitgelieferte Prüfliste {'version','marks'}.
+        # Deutsch gilt nur für Schlüssel, deren englischer Text in beiden Builds gleich ist; der Rest bleibt Englisch.
+        found=str(language.get('version'))
+        parts=(baseline,) if isinstance(baseline,dict) else tuple(baseline or ())
+        if parts and same_patch(found,version) and language_keys and isinstance(language_keys,dict) and all(isinstance(b,dict) and b.get('version')==language.get('version') for b in parts):
+            if len(parts)==1:known=set(parts[0].get('marks') or [])
+            else:known={mark for group in text_marks(*parts) for mark in group.values()}
+            after,new_desc=text_marks(contracts,profiles)
+            safe={k for k,mark in after.items() if mark in known}
+            desc_unchanged={u for u,mark in new_desc.items() if mark in known}
+            carried={'expected':version,'found':found,'withheld':sum(1 for k in after if k not in safe)}
+            language={**language,'keys':{k:v for k,v in language_keys.items() if k in safe}}
+        else:
+            pending={'expected':version,'found':found}
+            language=None
     for data,key in [(crafting,'blueprints'),(profiles,'items'),(contracts,'contracts')]:
         if not isinstance(data.get(key),list) or not data[key] or any(not isinstance(r,dict) for r in data[key]):raise ValueError('Ungültige SCMDB-Struktur: '+key)
     if not isinstance(contracts.get('blueprintPools'),dict):raise ValueError('Belohnungs-Pools fehlen.')
-    if language and (not isinstance(language.get('keys'),dict) or not language['keys']):raise ValueError('Ungültige Sprachdatei.')
+    if language and not carried and (not isinstance(language.get('keys'),dict) or not language['keys']):raise ValueError('Ungültige Sprachdatei.')
     keys=(language or {}).get('keys',{})
     by_uuid={r['entityClass'].lower():r for r in profiles['items'] if UUID.fullmatch(str(r.get('entityClass','')))}
     seed_uuid={str(r.get('blueprint',{}).get('entityClass','')).lower():r for r in seed.get('items',[]) if r.get('blueprint',{}).get('entityClass')}
@@ -264,7 +320,7 @@ def build_snapshot(crafting, profiles, contracts, language, seed, limit=12, fixe
         translated_links+=sum(1 for m in linked[:limit] if (m.get('translation') or {}).get('translatedFields'))
         compact_links=[{**{k:v for k,v in m.items() if k not in ('rewardPools','description','descriptionOriginal','titleOriginal','contractorOriginal','missionTypeOriginal','translation','debugNames','contractDefinitionIds','prerequisites','missionContext','titleTemplate','descriptionTemplate','en')},**({'en':{k:v for k,v in m['en'].items() if k not in EN_DETAIL}} if m.get('en') and any(k not in EN_DETAIL for k in m['en']) else {})} for m in linked[:limit]]
         output.append({'name':name,'ini':ini,'matched':True,'blueprint':{'guid':bp['guid'],'tag':bp.get('tag'),'entityClass':uuid,'gear':bp.get('gear'),'type':bp.get('type'),'subtype':bp.get('subtype'),'manufacturer':bp.get('manufacturer'),'scmdbUrl':'https://scmdb.net/?page=fab&fab='+urllib.parse.quote(bp.get('tag') or '')},'profile':profile,'recipe':recipe,'missionCount':len(linked),'missions':compact_links})
-        desc_key=str(stat.get('descKey') or '').lstrip('@');desc=text(keys.get(desc_key,{}).get('tr')) or stat.get('description','')
+        desc_key=str(stat.get('descKey') or '').lstrip('@');desc=text((language_keys if desc_unchanged is not None and uuid in desc_unchanged else keys).get(desc_key,{}).get('tr')) or stat.get('description','')
         entries.append({**stat,**profile,'entityClass':uuid,'nameKey':ini,'name':name,'description':desc})
     if not output:raise ValueError('SCMDB-Katalog enthält keine zuordenbaren Baupläne.')
     # IDs of existing items must survive source updates (INI rename would orphan ownership).
@@ -274,7 +330,7 @@ def build_snapshot(crafting, profiles, contracts, language, seed, limit=12, fixe
             row['ini']=old['ini']
             for entry in entries:
                 if entry['entityClass']==row['blueprint']['entityClass']:entry['nameKey']=old['ini'];break
-    return {'_meta':{'schema':SOURCE_SCHEMA,'generatedAt':now(),'scmdbVersion':version,'translationVersion':(language or {}).get('version'),'translationPending':pending,'translatedMissionLinks':translated_links,'source':'https://scmdb.net/','localBlueprints':len(output),'derivedKeys':derived,'fixedKeys':sum(1 for row in output if fixed.get(row['blueprint']['entityClass'])==row['ini']),'matchedBlueprints':len(output),'rawRecipes':len(crafting['blueprints']),'rewardBlueprints':len({str(b['productEntityClass']).lower() for b in crafting['blueprints'] if b['guid'] in eligible}),'retainedBlueprints':sum(i['blueprint']['guid'] not in eligible for i in output),'selection':'reward-pools-and-retained-items','missionsPerItemLimit':limit,'allMissions':True,'missionCount':len(missions)},'items':output,'missions':missions,'catalog':{'entries':entries}}
+    return {'_meta':{'schema':SOURCE_SCHEMA,'generatedAt':now(),'scmdbVersion':version,'translationVersion':(language or {}).get('version'),'translationPending':pending,'translationCarried':carried,'translatedMissionLinks':translated_links,'source':'https://scmdb.net/','localBlueprints':len(output),'derivedKeys':derived,'fixedKeys':sum(1 for row in output if fixed.get(row['blueprint']['entityClass'])==row['ini']),'matchedBlueprints':len(output),'rawRecipes':len(crafting['blueprints']),'rewardBlueprints':len({str(b['productEntityClass']).lower() for b in crafting['blueprints'] if b['guid'] in eligible}),'retainedBlueprints':sum(i['blueprint']['guid'] not in eligible for i in output),'selection':'reward-pools-and-retained-items','missionsPerItemLimit':limit,'allMissions':True,'missionCount':len(missions)},'items':output,'missions':missions,'catalog':{'entries':entries}}
 
 
 class SourceCatalog:
@@ -339,6 +395,17 @@ class SourceCatalog:
             if exc.code==304 and cache.exists():return read_json(cache,{})
             raise
 
+    def cached(self,url):
+        """Früher geladene Quelldatei aus dem Zwischenspeicher, ohne Netz."""
+        return read_json(self.root/(hashlib.sha256(url.encode()).hexdigest()+'.json'),{})
+
+    def translation_baseline(self,base,language,version):
+        found=str((language or {}).get('version') or '')
+        if not same_patch(found,version):return None
+        files=tuple(self.cached(base+'/'+name+'-'+found+'.json') for name in ('merged','crafting_items'))
+        if all(isinstance(f,dict) and f.get('version')==found for f in files):return files
+        return shipped_baseline(found)
+
     def refresh(self):
         if not self.lock.acquire(blocking=False):return self.status()
         cfg=self.settings();previous=self.status();status={**previous,'checkedAt':now(),'status':'updating','error':None,'attemptSignature':self.signature(cfg)}
@@ -357,13 +424,14 @@ class SourceCatalog:
                 language=translation.result()
             if not language:raise ValueError('Ausgewählte Übersetzung fehlt; letzter gültiger Katalog bleibt aktiv.')
             seed=read_json(self.snapshot_path,{}) or read_json(self.data/'scmdb-items.json',{})
-            fingerprint=input_fingerprint(crafting,profiles,contracts,language,seed,cfg['sources']['maxMissions'])
+            baseline=self.translation_baseline(base,language,version)
+            fingerprint=input_fingerprint(crafting,profiles,contracts,language,seed,cfg['sources']['maxMissions'],baseline=baseline)
             previous_snapshot=read_json(self.snapshot_path,{})
             reused=bool(previous_snapshot.get('items') and previous_snapshot.get('_meta',{}).get('inputFingerprint')==fingerprint)
-            snapshot=previous_snapshot if reused else build_snapshot(crafting,profiles,contracts,language,seed,cfg['sources']['maxMissions'])
+            snapshot=previous_snapshot if reused else build_snapshot(crafting,profiles,contracts,language,seed,cfg['sources']['maxMissions'],baseline=baseline)
             # Store the fingerprint using the resulting retained identities so
             # newly discovered items do not cause another unnecessary rebuild.
-            if not reused:snapshot['_meta']['inputFingerprint']=input_fingerprint(crafting,profiles,contracts,language,snapshot,cfg['sources']['maxMissions'])
+            if not reused:snapshot['_meta']['inputFingerprint']=input_fingerprint(crafting,profiles,contracts,language,snapshot,cfg['sources']['maxMissions'],baseline=baseline)
             # 5.5.0: Fundorte sind optional. Fehlt die Mining-Datei, bleiben die letzten bekannten stehen.
             try:locations=material_locations(mining_request.result())
             except Exception:locations={}
@@ -374,9 +442,10 @@ class SourceCatalog:
                 return {**value,'_meta':{k:v for k,v in value.get('_meta',{}).items() if k!='generatedAt'}}
             changed=content(snapshot)!=content(previous_snapshot)
             if changed:atomic_json(self.snapshot_path,snapshot)
-            pending=snapshot.get('_meta',{}).get('translationPending')
+            pending=snapshot.get('_meta',{}).get('translationPending');carried=snapshot.get('_meta',{}).get('translationCarried')
             message=('Katalog '+version+' aktiv, Texte auf Englisch: die deutsche Übersetzung ('+pending['found']+') passt noch nicht. Neue Prüfung alle 30 Minuten.') if pending else ('Katalog und deutsche Aufträge auf der Synology aktualisiert.' if changed else 'Katalog und Sprache geprüft · Datenstand unverändert.')
-            status.update(status='ready',message=message,lastSuccess=now(),signature=self.signature(cfg),version=version,items=len(snapshot['items']),changed=changed,reusedSnapshot=reused,translationPending=pending)
+            if carried:message='Katalog '+version+' aktiv. Deutsche Texte aus Build '+carried['found']+' übernommen, soweit unverändert'+(' ('+str(carried['withheld'])+' neue oder geänderte Texte noch auf Englisch)' if carried['withheld'] else '')+'. Neue Prüfung alle 30 Minuten.'
+            status.update(status='ready',message=message,translationCarried=carried,lastSuccess=now(),signature=self.signature(cfg),version=version,items=len(snapshot['items']),changed=changed,reusedSnapshot=reused,translationPending=pending)
         except Exception as exc:status.update(status='offline' if cfg['providers']['offline'] else 'error',error=str(exc)[:500],message='Letzter gültiger Datenstand bleibt erhalten.')
         finally:
             atomic_json(self.status_path,status);self.lock.release()
@@ -389,7 +458,7 @@ class SourceCatalog:
                 try:last=time.strptime(status.get('checkedAt','')[:19],'%Y-%m-%dT%H:%M:%S');elapsed=time.time()-__import__('calendar').timegm(last)
                 except ValueError:elapsed=float('inf')
                 forced=self.wake.is_set();self.wake.clear()
-                interval=min(300,cfg['sync']['externalRefreshHours']*3600) if status.get('status') in ('error','updating') else min(1800,cfg['sync']['externalRefreshHours']*3600) if status.get('translationPending') else cfg['sync']['externalRefreshHours']*3600
+                interval=min(300,cfg['sync']['externalRefreshHours']*3600) if status.get('status') in ('error','updating') else min(1800,cfg['sync']['externalRefreshHours']*3600) if status.get('translationPending') or status.get('translationCarried') else cfg['sync']['externalRefreshHours']*3600
                 if forced or (not cfg['providers']['offline'] and (elapsed>=interval or status.get('attemptSignature')!=self.signature(cfg))):self.refresh()
                 self.wake.wait(30)
         threading.Thread(target=work,daemon=True,name='nas-catalog').start()

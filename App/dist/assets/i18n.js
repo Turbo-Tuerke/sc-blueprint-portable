@@ -130,7 +130,7 @@
     el.textContent = note; el.hidden = !note;
     el.setAttribute('data-state', noteState);
     el.title = noteState === 'ok' ? 'Die deutsche Übersetzung passt zum aktuellen Spiel-Build.' :
-      noteState === 'pending' ? 'Die deutsche Übersetzung passt noch nicht zum Spiel-Build. Das Dashboard prüft alle 30 Minuten.' : '';
+      noteState === 'pending' ? 'Die deutsche Übersetzung passt noch nicht ganz zum Spiel-Build. Das Dashboard prüft alle 30 Minuten.' : '';
   }
 
   // Stand der deutschen Übersetzung neben der Flagge, alle 10 Minuten neu gelesen
@@ -138,6 +138,7 @@
     fetch('/api/sources/catalog', {credentials: 'same-origin'}).then(function (r) { return r.ok ? r.json() : null; }).then(function (s) {
       var p = s && s.translationPending, build = s && String(s.version || '').split('-')[0];
       if (p && p.expected) { noteState = 'pending'; note = 'Deutsch für ' + String(p.expected).split('-')[0] + ' folgt · Spieltexte auf Englisch'; }
+      else if (s && s.translationCarried && s.translationCarried.withheld) { noteState = 'pending'; note = 'Deutsch · ' + build + ' · ' + s.translationCarried.withheld + ' neue Texte noch auf Englisch'; }
       else if (s && s.status === 'ready' && build) { noteState = 'ok'; note = '✓ Deutsch aktuell · ' + build; }
       else { noteState = ''; note = ''; }
       showNote();
