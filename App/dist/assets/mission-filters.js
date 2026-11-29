@@ -20,7 +20,13 @@ window.MissionFilters={values:{contractor:'',system:'',type:'',legality:'',stand
   const q=normalize(query);if(!q)return true;
   const numeric=q.replace(/\s*(?:auec|alpha\s*uec|uec)\s*$/i,'').replace(/[.\s\u00a0\u202f]/g,'');
   if(/^\d+$/.test(numeric))return m.rewardUEC!=null&&Number(numeric)===Number(m.rewardUEC);
-  return normalize(missionSearchText(m)).includes(q);
+  return normalize(missionSearchText(m)).includes(q)||this.rewardText(m).includes(q);
+ },
+ // 6.0.14: Bauplan-Namen der Belohnungen mit durchsuchen ("Monde" findet die Aufträge mit Monde-Rüstung).
+ rewardText(m){if(this.rewardItems!==state.items){this.rewardItems=state.items;this.rewardCache=new Map();}
+  const key=m.id||m.debugName||'';if(key&&this.rewardCache.has(key))return this.rewardCache.get(key);
+  const names=[];for(const pool of getMissionRewardPools(m))for(const entry of pool.items||[]){const item=resolveRewardItem(entry);names.push(entry?.name,item?.name,item?.key);}
+  const text=normalize(names.filter(Boolean).join(' '));if(key)this.rewardCache.set(key,text);return text;
  },
  sync(){if(!this.panel)return;const active=bp.view==='missions';this.panel.hidden=!active;elements.facetBody.classList.toggle('mission-mode',active);document.body.classList.toggle('mission-page',active);
   for(const node of this.collectionNodes){if(active){if(!node.hasAttribute('data-collection-hidden'))node.dataset.collectionHidden=String(node.hidden);node.hidden=true;}else if(node.hasAttribute('data-collection-hidden')){node.hidden=node.dataset.collectionHidden==='true';delete node.dataset.collectionHidden;}}
