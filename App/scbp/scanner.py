@@ -335,12 +335,13 @@ class Scanner:
         with self.lock:self._mission_templates=templates;self._mission_index=(by_definition,by_debug)
         return by_definition,by_debug
 
-    def live_missions(self,after=0):
+    def live_missions(self,after=0,head=False):
         channel=self.settings()['paths']['channel']
         if after<0:raise ValueError('Ungültiger Ereignisstand.')
         with self.db() as db:
             db.row_factory=sqlite3.Row
             latest=db.execute('SELECT COALESCE(MAX(seq),0) FROM mission_feed WHERE channel=?',(channel,)).fetchone()[0]
+            if head:return {'channel':channel,'latest':latest,'cursor':latest,'events':[]}  # 6.0.19: nur der Stand, ohne Verlauf
             rows=[dict(r) for r in db.execute('SELECT f.*,m.debug,m.definition FROM mission_feed f LEFT JOIN scan_missions m ON f.channel=m.channel AND f.guid=m.guid WHERE f.channel=? AND f.seq>? ORDER BY f.seq LIMIT 50',(channel,after))]
         for row in rows:
             template=self.match_mission(row.get('definition'),row.get('debug'))

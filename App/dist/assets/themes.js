@@ -24,6 +24,23 @@ const SCUI = {
     document.dispatchEvent(new CustomEvent('sc:appearance',{detail:a}));
   },
   async api(path, body) {
+    // 6.0.19: Gleiche GET-Abrufe teilen sich eine laufende Anfrage; jeder bekommt eine eigene Kopie. /api/config und
+    // /api/collection gelten danach noch 2 s (beim Start fragen zwei Skripte kurz nacheinander). Jeder POST verwirft alles.
+    this._inflight=this._inflight||new Map();
+    if(!body){
+      let shared=this._inflight.get(path);
+      if(!shared){
+        shared=this._fetchApi(path);this._inflight.set(path,shared);
+        const drop=()=>{if(this._inflight.get(path)===shared)this._inflight.delete(path);};
+        const hold=path==='/api/config'||path==='/api/collection'?2000:0;
+        shared.then(()=>hold?setTimeout(drop,hold):drop(),drop);
+      }
+      return structuredClone(await shared);
+    }
+    this._inflight.clear();
+    return this._fetchApi(path, body);
+  },
+  async _fetchApi(path, body) {
     const response=await fetch(path,{cache:"no-store",headers:body?{"Content-Type":"application/json","X-SC-Request":"dashboard"}:{},method:body?"POST":"GET",body:body?JSON.stringify(body):undefined});
     const value=await response.json();
     if(!response.ok) { const error=new Error(value.error||`HTTP ${response.status}`);error.status=response.status;throw error; }

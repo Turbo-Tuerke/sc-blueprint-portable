@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get('SCBP_DATA', ROOT / 'data'))
 STATE = Path(os.environ.get('SCBP_STATE', ROOT / 'state'))
 MEDIA = Path(os.environ.get('SCBP_MEDIA', ROOT / 'media'))
-VERSION = '6.0.18'
+VERSION = '6.0.20'
 # 5.0: SCBP_MODE=standalone -> Einzelversion für Windows/Bazzite (kein NAS, integrierter Log-Leser)
 STANDALONE = os.environ.get('SCBP_MODE','').lower()=='standalone'
 THEMES = ['aurum','polaris','sentinel','obsidian','atlas','vanguard','aurora','eclipse','forge','meridian','halo','nocturne']
@@ -359,12 +359,40 @@ _REPLY_CACHE={}
 _REPLY_LOCK=threading.Lock()
 
 
-def cached_reply(obj,lang):
-    key=(id(obj),lang)
+def compact_catalog(value):
+    """6.0.19: Katalog ohne Wiederholungen. Eingebettete Aufträge der Baupläne verlieren die Felder, die gleich der
+    Auftragsdefinition sind ("~" = Bitmaske über _meta.sharedKeys); eine Beschreibungsvorlage gleich der Beschreibung
+    entfällt ("~t"). Die Seite stellt beides nach dem Laden wieder her (expandCatalog in app.js). Verlustfrei."""
+    if not isinstance(value,dict) or not isinstance(value.get('missions'),list):return value
+    defs={}
+    for m in value['missions']:
+        if not isinstance(m,dict):continue
+        if m.get('description') is not None and m.get('descriptionTemplate')==m.get('description'):
+            m.pop('descriptionTemplate');m['~t']=1
+        if m.get('id'):defs.setdefault(('i',m['id']),m)
+        if m.get('debugName'):defs.setdefault(('d',m['debugName']),m)
+    keys=[]
+    for item in value.get('items') or []:
+        for entry in (item.get('missions') or []) if isinstance(item,dict) else []:
+            target=defs.get(('i',entry.get('id'))) or defs.get(('d',entry.get('debugName')))
+            if not isinstance(entry,dict) or not target:continue
+            mask=0
+            for k in [k for k in entry if k not in ('id','debugName','~')]:
+                if k in target and target[k]==entry[k] and (k!='descriptionTemplate' or 'descriptionTemplate' in target):
+                    if k not in keys:keys.append(k)
+                    mask|=1<<keys.index(k);del entry[k]
+            if mask:entry['~']=mask
+    value['_meta']={**(value.get('_meta') or {}),'sharedKeys':keys,'compact':1}
+    return value
+
+
+def cached_reply(obj,lang,compact=False):
+    key=(id(obj),lang,compact)
     with _REPLY_LOCK:
         hit=_REPLY_CACHE.get(key)
         if hit and hit[0] is obj:return hit[1]
     value=english(obj) if lang=='en' else without_english(obj)
+    if compact:value=compact_catalog(value)
     raw=json.dumps(value,ensure_ascii=False,separators=(',',':')).encode()
     entry={'raw':raw,'gzip':gzip.compress(raw,5),'etag':'"'+hashlib.sha256(raw).hexdigest()[:24]+'"'}
     with _REPLY_LOCK:
@@ -410,8 +438,8 @@ class Handler(SimpleHTTPRequestHandler):
   if q in ('de','en'):return q
   match=re.search(r'(?:^|;\s*)scbp-lang=(de|en)(?![a-z])',self.headers.get('Cookie',''))
   return match.group(1) if match else 'de'
- def reply_cached(self,obj):
-  entry=cached_reply(obj,self.lang())
+ def reply_cached(self,obj,compact=False):
+  entry=cached_reply(obj,self.lang(),compact)
   if entry['etag'] in [t.strip() for t in self.headers.get('If-None-Match','').split(',')]:
    self.send_response(304);self.send_header('ETag',entry['etag']);self.send_header('Cache-Control','no-cache');self.send_header('Vary','Accept-Encoding, Cookie');self.end_headers();return
   compressed='gzip' in self.headers.get('Accept-Encoding','');raw=entry['gzip'] if compressed else entry['raw']
@@ -482,9 +510,11 @@ class Handler(SimpleHTTPRequestHandler):
     if q.get('since',[''])[0]==revision:return self.reply({'unchanged':True,'revision':revision})
     return self.reply({**data,'revision':revision})
    if path=='/api/journal':return self.reply(svc['scanner'].journal(q.get('from',[''])[0],q.get('to',[''])[0]))
-   if path=='/api/missions/live':return self.reply(svc['scanner'].live_missions(int(q.get('after',['0'])[0])))
+   if path=='/api/missions/live':
+    after=q.get('after',['0'])[0]
+    return self.reply(svc['scanner'].live_missions(0,head=True) if after=='latest' else svc['scanner'].live_missions(int(after)))
    if path=='/api/sources/catalog':return self.reply(svc['sources'].status())
-   if path=='/api/catalog/data':return self.reply_cached(svc['sources'].active_snapshot() or svc['sources'].legacy_snapshot())
+   if path=='/api/catalog/data':return self.reply_cached(svc['sources'].active_snapshot() or svc['sources'].legacy_snapshot(),compact=True)
    if path in ['/api/catalog','/api/catalog/revision']:
     cat=svc['catalog'];cat.refresh();signature=hashlib.sha256(repr(cat.signature).encode()).hexdigest()
     return self.reply({'signature':signature} if path.endswith('/revision') else {**cat.snapshot(),'signature':signature})

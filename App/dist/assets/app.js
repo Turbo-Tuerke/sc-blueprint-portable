@@ -348,7 +348,7 @@ async function loadDashboard(isRefresh = false, automatic = false) {
     // 5.6.0: keine Launcher-Dateien mehr; Katalog, Typen und Besitz kommen vom Server.
     let [scan, scmdb, sync, scanner, liveConfig] = await Promise.all([
       null, // 6.0.15: Altdatei scan-state.json entfällt, die Zahl der Logdateien kommt aus /api/scanner
-      fetch('/api/catalog/data', { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(`Katalog: HTTP ${r.status}`); return r.json(); }),
+      fetch('/api/catalog/data', { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(`Katalog: HTTP ${r.status}`); return r.json(); }).then(expandCatalog),
       fetchJson(DATA_FILES.sync + stamp),
       // 5.3.1: aktueller Stand von Logscanner und Windows-Helfer (die Dateien oben sind Altbestand)
       SCUI.api('/api/scanner').catch(() => null),
@@ -401,6 +401,26 @@ async function loadDashboard(isRefresh = false, automatic = false) {
     elements.refreshButton.disabled = false;
     elements.refreshButton.removeAttribute("aria-busy");
   }
+}
+
+// 6.0.19: Gegenstück zu compact_catalog im Server – stellt weggelassene Wiederholungen wieder her.
+function expandCatalog(data) {
+  const meta = data?._meta;
+  if (!meta?.compact) return data;
+  const keys = meta.sharedKeys || [], defs = new Map();
+  for (const m of data.missions || []) {
+    if (m["~t"]) { m.descriptionTemplate = m.description; delete m["~t"]; }
+    if (m.id && !defs.has("i" + m.id)) defs.set("i" + m.id, m);
+    if (m.debugName && !defs.has("d" + m.debugName)) defs.set("d" + m.debugName, m);
+  }
+  for (const item of data.items || []) for (const entry of item.missions || []) {
+    const mask = entry["~"]; if (!mask) continue;
+    delete entry["~"];
+    const def = defs.get("i" + entry.id) || defs.get("d" + entry.debugName); if (!def) continue;
+    keys.forEach((key, i) => { if (Math.floor(mask / 2 ** i) % 2) entry[key] = def[key]; });
+  }
+  delete meta.compact; delete meta.sharedKeys;
+  return data;
 }
 
 async function fetchJson(url, required = false) {
@@ -534,7 +554,7 @@ function renderOverview() {
   document.getElementById("quickSync").textContent = elements.syncTimestamp.textContent;
   renderSyncBadge();
   const patch = state.catalog?._meta?.version_patch;
-  elements.footerVersion.textContent = patch ? `DASHBOARD 6.0.18 · CATALOG ${String(patch).toUpperCase()}` : "DASHBOARD 6.0.18";
+  elements.footerVersion.textContent = patch ? `DASHBOARD 6.0.20 · CATALOG ${String(patch).toUpperCase()}` : "DASHBOARD 6.0.20";
   renderActivityChart();
 }
 

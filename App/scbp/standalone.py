@@ -88,6 +88,9 @@ def linux_log_candidates():
 
 def detect_sc_root(channel='LIVE'):
     """Erste Star-Citizen-Installation mit vorhandenem Kanalordner, sonst der übliche Standardpfad."""
+    # 6.0.19 Prüfmodus: SCBP_SC_ROOT legt den Spielordner fest (z. B. einen leeren Testordner); keine Suche auf den Laufwerken.
+    if os.environ.get('SCBP_SC_ROOT'):
+        return Path(os.environ['SCBP_SC_ROOT'])
     candidates = windows_log_candidates() if os.name == 'nt' else linux_log_candidates()
     for root in candidates:
         try:

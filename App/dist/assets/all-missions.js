@@ -34,7 +34,7 @@ window.AcceptedMissionWatcher={cursor:null,channel:null,busy:false,
  async poll(){
   if(this.busy||document.hidden)return;this.busy=true;
   try{
-   const response=await fetch('/api/missions/live?after='+(this.cursor??0),{cache:'no-store'});if(!response.ok)return;
+   const response=await fetch('/api/missions/live?after='+(this.cursor??'latest'),{cache:'no-store'});if(!response.ok)return;
    const feed=await response.json();
    // Erster Abruf und Kanalwechsel: nur den Stand merken, nichts Altes öffnen.
    if(this.cursor===null||feed.channel!==this.channel){this.channel=feed.channel;this.cursor=feed.latest;return;}
