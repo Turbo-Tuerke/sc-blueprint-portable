@@ -20,7 +20,12 @@ window.MissionFilters={values:{contractor:'',system:'',type:'',legality:'',stand
   const q=normalize(query);if(!q)return true;
   const numeric=q.replace(/\s*(?:auec|alpha\s*uec|uec)\s*$/i,'').replace(/[.\s\u00a0\u202f]/g,'');
   if(/^\d+$/.test(numeric))return m.rewardUEC!=null&&Number(numeric)===Number(m.rewardUEC);
-  return normalize(missionSearchText(m)).includes(q)||this.rewardText(m).includes(q);
+  return this.searchText(m).includes(q)||this.rewardText(m).includes(q);
+ },
+ // 6.0.15: vorbereiteter Suchtext je Auftrag, statt bei jedem Tastendruck neu zu normalisieren
+ searchText(m){if(this.textItems!==state.items){this.textItems=state.items;this.textCache=new Map();}
+  const key=(m.id||'')+'|'+(m.debugName||'')+'|'+(m.title||'');let text=this.textCache.get(key);
+  if(text===undefined){text=normalize(missionSearchText(m));this.textCache.set(key,text);}return text;
  },
  // 6.0.14: Bauplan-Namen der Belohnungen mit durchsuchen ("Monde" findet die Aufträge mit Monde-Rüstung).
  rewardText(m){if(this.rewardItems!==state.items){this.rewardItems=state.items;this.rewardCache=new Map();}

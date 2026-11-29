@@ -3,7 +3,8 @@ import json, os, runpy, socket, sys, threading, time, urllib.request, webbrowser
 from pathlib import Path
 
 APP = Path(__file__).resolve().parent
-BASE = APP.parent
+# 6.0.17: automatisch geladene Versionen liegen in <Wurzel>/Versionen/<Version>/App; Daten bleiben in der Wurzel
+BASE = APP.parent.parent.parent if APP.parent.parent.name == 'Versionen' else APP.parent
 DATA = BASE / 'Daten'
 for name in ('data', 'state', 'media'):
     (DATA / name).mkdir(parents=True, exist_ok=True)

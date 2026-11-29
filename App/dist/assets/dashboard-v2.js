@@ -163,6 +163,20 @@ function planMissions(){
   }}
   return [...missions.values()].sort((a,b)=>b.goals-a.goals||b.missing.length-a.missing.length||Number(b.mission.active)-Number(a.mission.active)||(b.mission.rewardUEC||0)-(a.mission.rewardUEC||0));
 }
+// 6.0.15: Trifft die Suche Baupläne, aber keinen Auftrag, nennt die leere Liste den Grund je Bauplan.
+function plannerEmptyReason(all){
+  const q=normalize(state.filters.query);if(!q)return '';
+  const hits=state.items.filter(i=>normalize(i.name).includes(q));if(!hits.length)return '';
+  const en=window.SCBP_LANG==='en',activeOnly=all?bp.allActiveOnly:bp.activeOnly;
+  const line=i=>{const ms=i.scmdb?.missions||[],n=ms.length,act=ms.filter(m=>m.active!==false).length,name=`<b>${escapeHtml(i.name)}</b>`;
+   if(!n)return en?`${name}: no mission awards this blueprint${i.isDone?' – you already own it.':'.'}`:`${name}: Kein Auftrag vergibt diesen Bauplan${i.isDone?' – du hast ihn schon.':'.'}`;
+   if(!all&&i.isDone)return en?`${name}: you already own it. This view only shows open blueprints; “All missions” lists its ${n} mission${n===1?'':'s'}.`:`${name}: Hast du schon. Diese Ansicht zeigt nur offene Baupläne, unter „Alle Aufträge“ stehen ${n} Auftr${n===1?'ag':'äge'}.`;
+   if(activeOnly&&!act)return en?`${name}: ${n} mission${n===1?'':'s'}, all inactive right now. Untick “Active missions only”.`:`${name}: ${n} Auftr${n===1?'ag':'äge'}, gerade alle inaktiv. Nimm den Haken „Nur aktive Aufträge“ heraus.`;
+   return en?`${name}: ${n} mission${n===1?'':'s'}, hidden by your filters.`:`${name}: ${n} Auftr${n===1?'ag':'äge'}, durch deine Filter ausgeblendet.`;};
+  const shown=hits.slice(0,3).map(line),more=hits.length-shown.length;
+  if(more>0)shown.push(en?`and ${more} more matching blueprint${more===1?'':'s'}.`:`und ${more} weitere passende Baupl${more===1?'an':'äne'}.`);
+  return `<p class="planner-empty-reason" data-i18n-skip>${shown.join('<br>')}</p>`;
+}
 function renderPlanner(){
   document.body.classList.toggle('all-missions-view',bp.missionScope==='all');
   if(bp.missionScope!=='all'&&window.ArchiveLayouts?.active&&ArchiveLayouts.theme==='sentinel'){ArchiveLayouts.renderTacticalPlanner();return;}
@@ -176,7 +190,7 @@ function renderPlanner(){
     <div class="planner-stats">${all?`<span><b>${escapeHtml(m.missionType||m.category||'—')}</b> Auftragsart</span><span><b>${m.timeToCompleteMinutes==null?'—':formatNumber(m.timeToCompleteMinutes)+' Min'}</b> Zeitlimit</span>`:`<span><b>${missing.length}</b> passende offene Baupläne</span><span><b>${goals}</b> offene Sammelziele</span>`}<span><b>${m.rewardUEC==null?'—':formatNumber(m.rewardUEC)+' aUEC'}</b> Auftragsprämie</span><span><b>${pools.length}</b> Bauplan-Pools</span></div>
     <div class="settings-actions"><button class="quiet-button" data-send-mission="${escapeHtml(m.id||m.debugName)}" data-title="${escapeHtml(m.title)}" type="button">${SCUI.icon('broadcast')}In OBS anzeigen</button><a class="quiet-button" href="${escapeHtml(safeExternalUrl(m.scmdbUrl,new Set(['scmdb.net']))||'https://scmdb.net/')}" target="_blank" rel="noopener noreferrer">SCMDB ↗</a></div>
     <details><summary>Beschreibung, Voraussetzungen &amp; Belohnungen</summary><p class="planner-note">${translated?'Deutsche Beschreibung · StarCitizen-Deutsch-INI':'Für diese Beschreibung liegt keine deutsche Übersetzung vor.'}</p><p class="planner-description">${MissionText.render(m)}</p>${MissionText.cargo(m)}<p class="planner-note">Voraussetzungen: ${escapeHtml(m.prerequisites?.join(' · ')||'Keine weiteren Angaben')} · Zeitlimit: ${m.timeToCompleteMinutes==null?'—':formatNumber(m.timeToCompleteMinutes)+' Min'}</p>${pools.length?`<p class="planner-note">Jeder Pool wird unabhängig ausgewertet. Die angezeigte Pool-Chance ist keine Garantie für ein bestimmtes Item. Vollständig gesammelte Pools liefern keine weiteren Baupläne.</p><div class="settings-actions"><button class="quiet-button" type="button" data-send-rewards="${escapeHtml(m.id||m.debugName)}" data-title="${escapeHtml(m.title)}">${SCUI.icon('broadcast')}Belohnungspools in OBS anzeigen</button></div><div class="planner-reward-pools">${pools.map(renderRewardPool).join('')}</div>`:'<p class="planner-note">Keine Bauplanbelohnungen für diesen Auftrag hinterlegt.</p>'}</details></article>`;
-  }).join('')+(list.length?'':`<div class="empty-state"><h3>${all?'Keine passenden Aufträge':'Keine passenden offenen Baupläne'}</h3><p>${all?'Prüfe Suche und Auftragsfilter. Fehlt der Katalog, aktualisiere die SCMDB-Quelle unter Einstellungen.':'Prüfe Besitzstatus, Kategorien oder deine Sammelziele.'}</p><button class="quiet-button" type="button" id="plannerReset">Filter zurücksetzen</button></div>`);
+  }).join('')+(list.length?'':`<div class="empty-state"><h3>${all?'Keine passenden Aufträge':'Keine passenden offenen Baupläne'}</h3>${plannerEmptyReason(all)||`<p>${all?'Prüfe Suche und Auftragsfilter. Fehlt der Katalog, aktualisiere die SCMDB-Quelle unter Einstellungen.':'Prüfe Besitzstatus, Kategorien oder deine Sammelziele.'}</p>`}<button class="quiet-button" type="button" id="plannerReset">Filter zurücksetzen</button></div>`);
   $bp('activeMissionsOnly').onchange=e=>{if(all)bp.allActiveOnly=e.target.checked;else bp.activeOnly=e.target.checked;state.visibleCount=24;renderPlanner();syncFacetControls();};$bp('goalMissionsOnly').onchange=e=>{bp.goalsOnly=e.target.checked;state.visibleCount=24;renderPlanner();syncFacetControls();};
   if($bp('plannerReset'))$bp('plannerReset').onclick=()=>{if(all){bp.allActiveOnly=false;for(const key in MissionFilters.values)MissionFilters.values[key]='';}else{bp.activeOnly=true;bp.goalsOnly=false;}resetFilters();};
 }

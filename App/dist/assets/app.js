@@ -177,9 +177,12 @@ function bindEvents() {
     resetVisibleAndRender();
   });
   elements.refreshButton.addEventListener("click", () => void loadDashboard(true));
+  // 6.0.15: erst 150 ms nach dem letzten Tastendruck neu filtern (vorher bei jedem Zeichen bis 0,9 s)
+  let searchTimer = 0;
   elements.searchInput.addEventListener("input", (event) => {
-    state.filters.query = event.target.value.trim();
-    resetVisibleAndRender();
+    clearTimeout(searchTimer);
+    const value = event.target.value.trim();
+    searchTimer = setTimeout(() => { state.filters.query = value; resetVisibleAndRender(); }, value ? 150 : 0);
   });
 
   elements.statusTabs.forEach((button) => {
@@ -344,8 +347,8 @@ async function loadDashboard(isRefresh = false, automatic = false) {
     const stamp = `?v=${Date.now()}`;
     // 5.6.0: keine Launcher-Dateien mehr; Katalog, Typen und Besitz kommen vom Server.
     let [scan, scmdb, sync, scanner, liveConfig] = await Promise.all([
-      fetchJson(DATA_FILES.scan + stamp),
-      SCUI.api('/api/catalog/data'),
+      null, // 6.0.15: Altdatei scan-state.json entfällt, die Zahl der Logdateien kommt aus /api/scanner
+      fetch('/api/catalog/data', { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(`Katalog: HTTP ${r.status}`); return r.json(); }),
       fetchJson(DATA_FILES.sync + stamp),
       // 5.3.1: aktueller Stand von Logscanner und Windows-Helfer (die Dateien oben sind Altbestand)
       SCUI.api('/api/scanner').catch(() => null),
@@ -531,7 +534,7 @@ function renderOverview() {
   document.getElementById("quickSync").textContent = elements.syncTimestamp.textContent;
   renderSyncBadge();
   const patch = state.catalog?._meta?.version_patch;
-  elements.footerVersion.textContent = patch ? `DASHBOARD 6.0.14 · CATALOG ${String(patch).toUpperCase()}` : "DASHBOARD 6.0.14";
+  elements.footerVersion.textContent = patch ? `DASHBOARD 6.0.17 · CATALOG ${String(patch).toUpperCase()}` : "DASHBOARD 6.0.17";
   renderActivityChart();
 }
 
@@ -543,10 +546,8 @@ function renderSyncBadge() {
   elements.syncBadgeText.textContent = error ? "SYNC-FEHLER" : automated ? "AUTO-SYNC" : "PAKET-SNAPSHOT";
 }
 
-function summarizeScan(scan) {
-  const fileEntries = Object.values(scan?.files || {});
-  const mtimes = fileEntries.map((entry) => Number(entry.mtime) || 0).filter(Boolean);
-  return { fileCount: fileEntries.length, lastScan: mtimes.length ? new Date(Math.max(...mtimes)) : null };
+function summarizeScan() {
+  return { fileCount: Number(state.scanner?.files) || 0, lastScan: null };
 }
 
 function renderActivityChart() {
@@ -687,7 +688,7 @@ function resetVisibleAndRender() {
 function applyFilters() {
   const query = normalize(state.filters.query);
   const items = state.items.filter((item) => {
-    const matchesQuery = bp.view==='missions' ? (item.scmdb?.missions||[]).some(m=>MissionFilters.matches({...m,...(getMissionDefinition(m)||{})})) : !query || item.searchable.includes(query) || (item.scmdb?.missions||[]).some(m=>normalize(missionSearchText({...m,...(getMissionDefinition(m)||{})})).includes(query));
+    const matchesQuery = bp.view==='missions' ? (item.scmdb?.missions||[]).some(m=>MissionFilters.matches({...m,...(getMissionDefinition(m)||{})})) : !query || item.searchable.includes(query) || (item.scmdb?.missions||[]).some(m=>MissionFilters.searchText({...m,...(getMissionDefinition(m)||{})}).includes(query));
     const matchesMaker = !state.filters.manufacturer || item.manufacturer===state.filters.manufacturer;
     const matchesSystem = !state.filters.systems.size || (item.scmdb?.missions||[]).some(m=>(m.systems||[]).some(s=>state.filters.systems.has(s)));
     const matchesStatus = state.filters.status === "all"

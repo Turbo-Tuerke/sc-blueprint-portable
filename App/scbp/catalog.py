@@ -117,6 +117,12 @@ class Catalog:
         if not item:raise ValueError('Item nicht im lokalen Katalog gefunden.')
         return item
     def public(self,item): return {k:v for k,v in item.items() if k!='scmdb'}
+    def mission_templates_reply(self):
+        # 6.0.15: gleichbleibendes Antwortobjekt je Vorlagenstand, damit der Server es gepackt merken kann
+        templates=self.mission_templates()
+        if getattr(self,'_templates_reply',(None,None))[0] is not templates:self._templates_reply=(templates,{'missions':templates})
+        return self._templates_reply[1]
+
     def mission_templates(self):
         self.refresh()
         if hasattr(self,'templates') and getattr(self,'template_signature',None)==self.signature:return self.templates

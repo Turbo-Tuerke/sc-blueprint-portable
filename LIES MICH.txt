@@ -1,4 +1,4 @@
-﻿SC BLUEPRINT DASHBOARD 6.0.14 - PORTABLE VERSION FUER WINDOWS (64 BIT)
+﻿SC BLUEPRINT DASHBOARD 6.0.17 - PORTABLE VERSION FUER WINDOWS (64 BIT)
 
 START
 1. ZIP vollstaendig in einen eigenen Ordner entpacken (nicht direkt aus dem ZIP starten).
@@ -26,7 +26,9 @@ Browserquelle: http://127.0.0.1:8188/obs.html (nur auf diesem PC erreichbar).
 
 DATEN
 Alle Einstellungen, der Sammlungsstand und eigene Bilder liegen im Ordner "Daten".
-Bei einem Update nur "App" und "Runtime" ersetzen, "Daten" behalten.
+Updates: Gibt es auf GitHub eine neuere Version, erscheint oben ein Hinweis. "Jetzt herunterladen"
+laedt sie mit Pruefsumme nach "Versionen", "Neu starten" schaltet um. Startet die neue Version nicht,
+laeuft automatisch die vorige weiter. Von Hand: nur "App" und "Runtime" ersetzen, "Daten" behalten.
 
 HINWEIS
 Inoffizielles Fanprojekt, nicht verbunden mit Cloud Imperium Games. Programmcode unter

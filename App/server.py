@@ -21,12 +21,14 @@ from scbp.alerts import Alerts
 from scbp.scanner import Scanner
 from scbp.source_catalog import SourceCatalog
 from scbp import standalone as standalone_mode
+from scbp.update_check import UpdateCheck
+from scbp.update_install import Installer
 
 ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get('SCBP_DATA', ROOT / 'data'))
 STATE = Path(os.environ.get('SCBP_STATE', ROOT / 'state'))
 MEDIA = Path(os.environ.get('SCBP_MEDIA', ROOT / 'media'))
-VERSION = '6.0.14'
+VERSION = '6.0.17'
 # 5.0: SCBP_MODE=standalone -> Einzelversion für Windows/Bazzite (kein NAS, integrierter Log-Leser)
 STANDALONE = os.environ.get('SCBP_MODE','').lower()=='standalone'
 THEMES = ['aurum','polaris','sentinel','obsidian','atlas','vanguard','aurora','eclipse','forge','meridian','halo','nocturne']
@@ -208,6 +210,32 @@ def manual_ownership():
  stamp=datetime.fromtimestamp(path.stat().st_mtime,timezone.utc).isoformat() if path.exists() else now()
  return {key:({'owned':value,'setAt':stamp} if type(value) is bool else value) for key,value in values.items()}
 
+UPDATES=None
+
+
+def updates():
+ # 6.0.16: Update-Hinweis nur in der Portable Version und nicht im Offline-Modus
+ global UPDATES
+ if UPDATES is None:UPDATES=UpdateCheck(STATE/'update-check.json',VERSION,lambda:STANDALONE and not config()['settings']['providers']['offline'])
+ return UPDATES
+
+
+INSTALLER=None
+
+
+def installer():
+ # 6.0.17: automatischer Download in Versionen/<Version>, Umschalten beim Neustart (nur Portable unter Windows)
+ global INSTALLER
+ if INSTALLER is None:INSTALLER=Installer(ROOT,VERSION)
+ return INSTALLER
+
+
+def update_status():
+ status=updates().status()
+ if status.get('enabled') and STANDALONE:status.update(installer().status(status.get('latest')))
+ return status
+
+
 def services():
  global SERVICES
  with LOCK:
@@ -318,6 +346,33 @@ def english_cached(obj):
     return result
 
 
+def without_english(value):
+    """6.0.15: Deutsche Antwort ohne die englische Zweitfassung "en" (die Seite lädt beim Sprachwechsel neu)."""
+    if isinstance(value,dict):return {k:without_english(v) for k,v in value.items() if k!='en'}
+    if isinstance(value,list):return [without_english(v) for v in value]
+    return value
+
+
+# 6.0.15: Große, selten geänderte Antworten (Katalog, Auftragsvorlagen) werden je Datenstand und Sprache
+# einmal umgerechnet, gepackt und mit ETag gemerkt. Ein unveränderter Stand kommt als 304 zurück.
+_REPLY_CACHE={}
+_REPLY_LOCK=threading.Lock()
+
+
+def cached_reply(obj,lang):
+    key=(id(obj),lang)
+    with _REPLY_LOCK:
+        hit=_REPLY_CACHE.get(key)
+        if hit and hit[0] is obj:return hit[1]
+    value=english(obj) if lang=='en' else without_english(obj)
+    raw=json.dumps(value,ensure_ascii=False,separators=(',',':')).encode()
+    entry={'raw':raw,'gzip':gzip.compress(raw,5),'etag':'"'+hashlib.sha256(raw).hexdigest()[:24]+'"'}
+    with _REPLY_LOCK:
+        if len(_REPLY_CACHE)>=6:_REPLY_CACHE.pop(next(iter(_REPLY_CACHE)))
+        _REPLY_CACHE[key]=(obj,entry)
+    return entry
+
+
 class Handler(SimpleHTTPRequestHandler):
  def __init__(self,*args,**kwargs):super().__init__(*args,directory=str(ROOT/'dist'),**kwargs)
  def log_message(self,fmt,*args):
@@ -355,6 +410,18 @@ class Handler(SimpleHTTPRequestHandler):
   if q in ('de','en'):return q
   match=re.search(r'(?:^|;\s*)scbp-lang=(de|en)(?![a-z])',self.headers.get('Cookie',''))
   return match.group(1) if match else 'de'
+ def reply_cached(self,obj):
+  entry=cached_reply(obj,self.lang())
+  if entry['etag'] in [t.strip() for t in self.headers.get('If-None-Match','').split(',')]:
+   self.send_response(304);self.send_header('ETag',entry['etag']);self.send_header('Cache-Control','no-cache');self.send_header('Vary','Accept-Encoding, Cookie');self.end_headers();return
+  compressed='gzip' in self.headers.get('Accept-Encoding','');raw=entry['gzip'] if compressed else entry['raw']
+  self.send_response(200);self.send_header('Content-Type','application/json; charset=utf-8');self.send_header('Cache-Control','no-cache')
+  self.send_header('ETag',entry['etag']);self.send_header('Vary','Accept-Encoding, Cookie')
+  if compressed:self.send_header('Content-Encoding','gzip')
+  self.send_header('Content-Length',str(len(raw)));self.end_headers()
+  try:
+   for offset in range(0,len(raw),65536):self.wfile.write(raw[offset:offset+65536])
+  except (BrokenPipeError,ConnectionResetError):pass
  def reply(self,obj,status=200):
   if self.command=='GET' and self.lang()=='en' and isinstance(obj,(dict,list)):obj=english_cached(obj)
   raw=json.dumps(obj,ensure_ascii=False,separators=(',',':')).encode()
@@ -384,6 +451,7 @@ class Handler(SimpleHTTPRequestHandler):
  def do_GET(self):
   parsed=urllib.parse.urlsplit(self.path);path=parsed.path;q=urllib.parse.parse_qs(parsed.query)
   try:
+   if path=='/api/update':return self.reply(update_status())
    if path in ['/healthz','/health']:return self.reply({'ok':True,'version':VERSION,'mode':'standalone' if STANDALONE else 'nas'})
    if path=='/data/scmdb-items.json':
     svc=services();return self.reply(svc['sources'].active_snapshot() or svc['sources'].legacy_snapshot())
@@ -404,7 +472,7 @@ class Handler(SimpleHTTPRequestHandler):
    if path=='/api/scanner':return self.reply(svc['scanner'].status())
    if path.startswith('/api/missions/instance/'):
     mission=svc['scanner'].instance(urllib.parse.unquote(path.rsplit('/',1)[-1]));return self.reply({'mission':mission})
-   if path=='/api/missions/templates':return self.reply({'missions':svc['catalog'].mission_templates()})
+   if path=='/api/missions/templates':return self.reply_cached(svc['catalog'].mission_templates_reply())
    if path=='/api/missions/active':
     try:limit,offset=int(q.get('limit',['50'])[0]),int(q.get('offset',['0'])[0])
     except ValueError:raise ValueError('Ungültige Seite.')
@@ -416,7 +484,7 @@ class Handler(SimpleHTTPRequestHandler):
    if path=='/api/journal':return self.reply(svc['scanner'].journal(q.get('from',[''])[0],q.get('to',[''])[0]))
    if path=='/api/missions/live':return self.reply(svc['scanner'].live_missions(int(q.get('after',['0'])[0])))
    if path=='/api/sources/catalog':return self.reply(svc['sources'].status())
-   if path=='/api/catalog/data':return self.reply(svc['sources'].active_snapshot() or svc['sources'].legacy_snapshot())
+   if path=='/api/catalog/data':return self.reply_cached(svc['sources'].active_snapshot() or svc['sources'].legacy_snapshot())
    if path in ['/api/catalog','/api/catalog/revision']:
     cat=svc['catalog'];cat.refresh();signature=hashlib.sha256(repr(cat.signature).encode()).hexdigest()
     return self.reply({'signature':signature} if path.endswith('/revision') else {**cat.snapshot(),'signature':signature})
@@ -502,6 +570,14 @@ class Handler(SimpleHTTPRequestHandler):
     result['receivedAt']=now()
     with LOCK:write_json(STATE/'agent.json',result)
     return self.reply({'ok':True})
+   if path=='/api/update/download':
+    if not STANDALONE:raise ValueError('Automatisches Update gibt es nur in der Portable Version.')
+    status=updates().status(background=False)
+    if not status.get('newer'):raise ValueError('Keine neuere Version verfügbar.')
+    return self.reply({'job':installer().start_download({'version':status['latest'],'download':status.get('download')})})
+   if path=='/api/update/restart':
+    if not STANDALONE:raise ValueError('Automatisches Update gibt es nur in der Portable Version.')
+    return self.reply(installer().switch(str(body.get('version') or ''),int(os.environ.get('PORT','8188'))))
    if path=='/api/sync/request':
     request={'id':secrets.token_hex(8),'at':now(),'external':bool(body.get('external'))}
     with LOCK:write_json(STATE/'sync-request.json',request)
@@ -588,6 +664,7 @@ if __name__=='__main__':
   from scbp import zentrale_report;zentrale_report.start(services,VERSION,STATE)
  port=int(os.environ.get('PORT','8188' if STANDALONE else '8080'))
  if STANDALONE:start_local_agent()
+ if STANDALONE and installer().supported():installer().cleanup()
  # Einzelversion: nur dieser PC (OBS läuft auf demselben Rechner). Freigabe im Heimnetz mit SCBP_HOST=0.0.0.0.
  host=os.environ.get('SCBP_HOST','127.0.0.1' if STANDALONE else '0.0.0.0')
  print(f'SC Blueprint Dashboard {VERSION} · {"Einzelversion" if STANDALONE else "NAS"} · http://{"127.0.0.1" if host=="0.0.0.0" else host}:{port}/',flush=True)

@@ -265,6 +265,7 @@ class Scanner:
             missions=[dict(r) for r in db.execute('SELECT * FROM scan_missions WHERE channel=? ORDER BY COALESCE(end,start) DESC LIMIT 15',(channel,))]
             totals=dict(db.execute('SELECT status,count(*) FROM scan_events WHERE channel=? GROUP BY status',(channel,)))
             owned=db.execute('SELECT count(*) FROM scan_owned WHERE channel=?',(channel,)).fetchone()[0]
+            files=db.execute('SELECT count(*) FROM scan_sources').fetchone()[0]  # 6.0.15: gelesene Logsitzungen
         for e in events+unresolved:e['mission']=json.loads(e['mission'])
         for m in missions:
             template=self.match_mission(m.get('definition'),m.get('debug'))
@@ -274,7 +275,7 @@ class Scanner:
             if m['start'] and m['end']:
                 try:m['durationSeconds']=(datetime.fromisoformat(m['end'].replace('Z','+00:00'))-datetime.fromisoformat(m['start'].replace('Z','+00:00'))).total_seconds()
                 except ValueError:pass
-        return {'channel':channel,'mode':effective_mode(self.settings()),'lastScan':meta.get('lastScan'),'lastFile':meta.get('lastFile'),'owned':owned,'counts':totals,'events':events,'unresolved':unresolved,'missions':missions}
+        return {'channel':channel,'mode':effective_mode(self.settings()),'lastScan':meta.get('lastScan'),'lastFile':meta.get('lastFile'),'owned':owned,'files':files,'counts':totals,'events':events,'unresolved':unresolved,'missions':missions}
 
     def capture_context(self,db,channel,lines):
         for line in lines:
