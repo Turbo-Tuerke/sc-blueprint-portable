@@ -1,4 +1,4 @@
-﻿SC BLUEPRINT DASHBOARD 6.0.20 - PORTABLE VERSION FUER WINDOWS (64 BIT)
+﻿SC BLUEPRINT DASHBOARD 6.0.21 - PORTABLE VERSION FUER WINDOWS (64 BIT)
 
 START
 1. ZIP vollstaendig in einen eigenen Ordner entpacken (nicht direkt aus dem ZIP starten).
@@ -31,5 +31,9 @@ laedt sie mit Pruefsumme nach "Versionen", "Neu starten" schaltet um. Startet di
 laeuft automatisch die vorige weiter. Von Hand: nur "App" und "Runtime" ersetzen, "Daten" behalten.
 
 HINWEIS
+This is an unofficial Star Citizen fan site, not affiliated with the Cloud Imperium
+group of companies. All content on this site not authored by its host or users are
+property of their respective owners. Official site: https://robertsspaceindustries.com/
+
 Inoffizielles Fanprojekt, nicht verbunden mit Cloud Imperium Games. Programmcode unter
 MIT-Lizenz (LICENSE), weitere Hinweise in LIZENZEN.md. Python: Runtime\LICENSE.txt.

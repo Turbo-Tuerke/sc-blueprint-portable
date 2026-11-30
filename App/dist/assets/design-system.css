@@ -20,4 +20,4 @@ html{background:var(--bg);scroll-padding-top:100px}body{background:radial-gradie
 
 /* 5.0: Pflichthinweis laut CIG-Fankit-Vereinbarung, auf allen Seiten außer den OBS-Ansichten */
 .legal-foot{max-width:1240px;margin:48px auto 0;padding:18px clamp(16px,3vw,32px) 28px;border-top:1px solid var(--line,#ffffff1f);color:var(--muted,#8b97a5);font-size:.74rem;line-height:1.55}
-.legal-foot p{margin:0 0 4px;max-width:120ch}
+.legal-foot p{margin:0 0 4px;max-width:120ch}.legal-foot .fan-notice{color:var(--text,#e8edf2);font-size:.86rem}

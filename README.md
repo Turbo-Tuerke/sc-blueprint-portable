@@ -1,6 +1,6 @@
 # SC Blueprint Dashboard – Portable Version
 
-**Version 6.0.20** · Windows 10/11 (64 Bit) · Deutsch und Englisch
+**Version 6.0.21** · Windows 10/11 (64 Bit) · Deutsch und Englisch
 
 Inoffizielles Fan-Werkzeug für Star Citizen. Es zeigt alle Baupläne (Blueprints), in welchen Aufträgen du sie bekommst, wo du die Materialien findest und welche Baupläne du schon hast. Neue Funde erkennt es automatisch aus dem `Game.log` des Spiels; für den Stream gibt es eine OBS-Einblendung.
 
@@ -49,4 +49,6 @@ https://github.com/user-attachments/assets/95c19614-c791-4c1b-9478-d56e96fa4c06
 - Programmcode: MIT-Lizenz, siehe [LICENSE](LICENSE).
 - Spieldaten, Texte, Schriften und Bilder Dritter: siehe [LIZENZEN.md](LIZENZEN.md).
 
-This site is not endorsed by or affiliated with the Cloud Imperium or Roberts Space Industries group of companies. All game content and materials are copyright Cloud Imperium Rights LLC and Cloud Imperium Rights Ltd. Star Citizen®, Squadron 42®, Roberts Space Industries®, and Cloud Imperium® are registered trademarks of Cloud Imperium Rights LLC. All rights reserved.
+This is an unofficial Star Citizen fan site, not affiliated with the Cloud Imperium group of companies. All content on this site not authored by its host or users are property of their respective owners.
+
+All game content and materials are copyright Cloud Imperium Rights LLC and Cloud Imperium Rights Ltd. Star Citizen®, Squadron 42®, Roberts Space Industries®, and Cloud Imperium® are registered trademarks of Cloud Imperium Rights LLC. All rights reserved.
