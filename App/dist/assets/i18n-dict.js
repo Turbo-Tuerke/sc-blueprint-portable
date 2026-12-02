@@ -445,4 +445,20 @@
     [/Windows-Helfer verbunden/g, 'Windows helper connected', true],
     [/Katalog und deutsche Aufträge auf der Synology aktualisiert\./g, 'Catalog and German missions updated.', true]
   );
+  // 6.0.22: Auftragskarten unter „Blueprint Aufträge“ (dashboard-v2.js) vollständig auf Englisch
+  Object.assign(window.SCBP_I18N, {
+    'offene Sammelziele': 'open collection goals',
+    'Beschreibung, Voraussetzungen & Belohnungen': 'Description, requirements & rewards',
+    'Deutsche Beschreibung · StarCitizen-Deutsch-INI': 'Original English text · SCMDB',
+    'Für diese Beschreibung liegt keine deutsche Übersetzung vor.': 'Original English text · SCMDB',
+    'Belohnungspools in OBS anzeigen': 'Show reward pools in OBS',
+    'Keine Bauplanbelohnungen für diesen Auftrag hinterlegt.': 'No blueprint rewards listed for this mission.',
+    'Ohne Rangvorgabe': 'No rank required',
+    'Keine weiteren Angaben': 'No further details'
+  });
+  window.SCBP_I18N_RULES.push(
+    [/^Voraussetzungen: (.*) · Zeitlimit: (.+?)( Min)?$/, function (m, req, time, min) {
+      return 'Requirements: ' + (req === 'Keine weiteren Angaben' ? 'No further details' : req) + ' · Time limit: ' + time.replace(',', '.') + (min ? ' min' : ''); }],
+    [/^(.+) · (AKTIV|EVENT \/ INAKTIV)$/, function (m, who, s) { return (who === 'AUFTRAG' ? 'MISSION' : who) + ' · ' + (s === 'AKTIV' ? 'ACTIVE' : 'EVENT / INACTIVE'); }]
+  );
 })();
