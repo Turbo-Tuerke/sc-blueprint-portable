@@ -42,7 +42,11 @@ https://github.com/user-attachments/assets/4fac5d1a-7894-4d60-9ad3-5a6504fccf76
 **English**
 
 https://github.com/user-attachments/assets/95c19614-c791-4c1b-9478-d56e96fa4c06
+## Mit KI-Unterstützung entwickelt / Built with AI assistance
 
+Dieses Programm ist mit KI-Unterstützung (Claude) entstanden: Ein großer Teil des Codes und der Texte wurde mit der KI geschrieben. Idee, Gestaltung, Tests im Spiel und die Pflege übernimmt der Herausgeber selbst.
+
+*Transparency note: built with AI assistance (Claude); much of the code and text was written with it. I designed it, tested it in-game and maintain it.*
 
 ## Lizenzen
 
