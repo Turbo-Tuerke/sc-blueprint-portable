@@ -1,0 +1,16 @@
+name: Idee vorschlagen / Feature request
+description: Ein Wunsch oder eine Verbesserung. / A wish or an improvement.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: ziel
+    attributes:
+      label: Was willst du im Spiel erreichen? / What do you want to achieve in the game?
+      description: Zum Beispiel „Ich will sehen, welche Baupläne mir für ein Schiff noch fehlen.“ / For example "I want to see which blueprints I am still missing for a ship."
+    validations:
+      required: true
+  - type: textarea
+    id: vorschlag
+    attributes:
+      label: Wie könnte das aussehen? / How could it look?
+      description: Optional. / Optional.

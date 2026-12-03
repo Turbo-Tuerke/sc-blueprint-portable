@@ -1,0 +1,35 @@
+name: Fehler melden / Bug report
+description: Etwas funktioniert nicht wie erwartet. / Something does not work as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Bitte keine persönlichen Daten:** Spielername, Konto-IDs und Pfade mit deinem Windows-Benutzernamen vorher entfernen.
+        **No personal data, please:** remove your player name, account IDs and paths containing your Windows user name.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Steht unten auf jeder Seite. / Shown at the bottom of every page.
+      placeholder: z. B. / e.g. 6.0.22
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows
+      placeholder: z. B. / e.g. Windows 11 23H2
+  - type: textarea
+    id: was
+    attributes:
+      label: Was ist passiert? / What happened?
+      description: Was hast du getan, was hast du erwartet, was kam stattdessen? / What did you do, what did you expect, what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Auszug aus Game.log oder Fehlermeldung / Game.log excerpt or error message
+      description: Nur die betroffenen Zeilen, ohne persönliche Daten. / Only the relevant lines, without personal data.
+      render: text
