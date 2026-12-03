@@ -2,6 +2,14 @@
 
 **Version 6.0.22** · Windows 10/11 (64 Bit) · Deutsch und Englisch
 
+<p align="center">
+  <a href="https://github.com/Turbo-Tuerke/sc-blueprint-portable/releases/latest"><img src="https://img.shields.io/github/v/release/Turbo-Tuerke/sc-blueprint-portable?label=Download&style=for-the-badge&logo=windows&color=2ea043" alt="Download: neueste Version / latest version"></a>
+</p>
+
+<p align="center"><b><a href="https://github.com/Turbo-Tuerke/sc-blueprint-portable/releases/latest">⬇ Jetzt herunterladen / Download now</a></b><br>
+Auf der Release-Seite unten bei „Assets“ die Datei <code>SC-Blueprint-Portable-…-Windows-x64.zip</code> wählen.<br>
+<i>On the release page, pick <code>SC-Blueprint-Portable-…-Windows-x64.zip</code> under “Assets”.</i></p>
+
 Inoffizielles Fan-Werkzeug für Star Citizen. Es zeigt alle Baupläne (Blueprints), in welchen Aufträgen du sie bekommst, wo du die Materialien findest und welche Baupläne du schon hast. Neue Funde erkennt es automatisch aus dem `Game.log` des Spiels; für den Stream gibt es eine OBS-Einblendung.
 
 *Unofficial Star Citizen fan tool: tracks your blueprints, the contracts that reward them and where to mine their materials. Reads your own `Game.log`, runs locally on Windows, German and English interface. English guide with screenshots: [Installation-Guide.pdf](Installation-Guide.pdf).*
@@ -10,7 +18,7 @@ Inoffizielles Fan-Werkzeug für Star Citizen. Es zeigt alle Baupläne (Blueprint
 
 Die einfachste Variante ist das fertige ZIP-Paket (mit eingebautem Python):
 
-1. ZIP in einen eigenen Ordner entpacken.
+1. ZIP von der [Release-Seite](https://github.com/Turbo-Tuerke/sc-blueprint-portable/releases/latest) herunterladen und in einen eigenen Ordner entpacken.
 2. `Start.cmd` doppelt anklicken. Die Seite öffnet sich unter <http://127.0.0.1:8188/>.
 3. Zum Beenden `Beenden.cmd` doppelt anklicken.
 
