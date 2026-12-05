@@ -14,6 +14,8 @@ Inoffizielles Fan-Werkzeug für Star Citizen. Es zeigt alle Baupläne (Blueprint
 
 *Unofficial Star Citizen fan tool: tracks your blueprints, the contracts that reward them and where to mine their materials. Reads your own `Game.log`, runs locally on Windows, German and English interface. English guide with screenshots: [Installation-Guide.pdf](Installation-Guide.pdf).*
 
+▶ **Video:** [Vorstellung auf Deutsch](https://www.youtube.com/watch?v=4kmXBy3ishE) · [English walkthrough](https://www.youtube.com/watch?v=PpL1BjWtk18)
+
 ## Was es kann / Features
 
 <p align="center">
