@@ -14,6 +14,27 @@ Inoffizielles Fan-Werkzeug für Star Citizen. Es zeigt alle Baupläne (Blueprint
 
 *Unofficial Star Citizen fan tool: tracks your blueprints, the contracts that reward them and where to mine their materials. Reads your own `Game.log`, runs locally on Windows, German and English interface. English guide with screenshots: [Installation-Guide.pdf](Installation-Guide.pdf).*
 
+## Was es kann / Features
+
+<p align="center">
+  <img src=".github/images/01-start.jpg" width="49%" alt="Blueprint collection with dossier">
+  <img src=".github/images/02-missions.jpg" width="49%" alt="Contract search with blueprint rewards">
+</p>
+
+| | Deutsch | English |
+|---|---|---|
+| 📘 | Alle Baupläne mit Größe, Klasse, Hersteller und Filtern | Every blueprint with size, class, manufacturer and filters |
+| 🎯 | Welche Aufträge welchen Bauplan als Belohnung geben (mit Chance) | Which contracts reward which blueprint (with drop chance) |
+| ⛏️ | Wo du die Materialien findest | Where to find the materials |
+| ✅ | Besitz automatisch aus deinem `Game.log` (auch alte LogBackups) | Ownership detected automatically from your `Game.log` (incl. old LogBackups) |
+| 📺 | OBS-Einblendung, wenn du im Stream einen neuen Bauplan findest | OBS overlay that pops up when you find a new blueprint on stream |
+| 🔄 | Aktualisiert sich auf Wunsch selbst über GitHub-Releases | Optional self-update from GitHub releases |
+| 🔒 | Läuft nur lokal, ohne Konto, kostenlos | Runs locally only, no account, free |
+
+<p align="center">
+  <img src=".github/images/04-obs.jpg" width="70%" alt="OBS Studio overlay setup">
+</p>
+
 ## Fertiges Programm
 
 Die einfachste Variante ist das fertige ZIP-Paket (mit eingebautem Python):
