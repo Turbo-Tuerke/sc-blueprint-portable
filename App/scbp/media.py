@@ -66,6 +66,10 @@ class Media:
                 rel=file.relative_to(self.root).as_posix()
                 out.append({'thumbnail_url':'/media/'+urllib.parse.quote(rel)+'?v='+str(file.stat().st_mtime_ns),'original_url':'/media/'+urllib.parse.quote(rel),'source':'Eigenes Bild','slot':slot,'own':True,'verifiedUuid':item['id'],'path':rel});break
         return out
+    @staticmethod
+    def lootverse_first(images):
+        # 6.0.23: Loot-Verse-Bilder stehen immer vorn, alle anderen Quellen gelten als Ergänzung.
+        return sorted(images,key=lambda x:x.get('source')!='Loot Verse')
     def cached(self,item):
         cached=read_json(self.state/'dossiers'/(item['id']+'.json'))
         if cached:return cached
@@ -74,7 +78,7 @@ class Media:
         for meta in sorted((self.root/'cache'/item['id']).glob('*.json')):
             value=read_json(meta,{})
             if value.get('verifiedUuid')==item['id'] and value.get('path') and self.confined(value['path']) and (self.root/value['path']).is_file():images.append(value)
-        return {'data':{'description':{},'images':images[:3]},'at':0,'enriched':False}
+        return {'data':{'description':{},'images':self.lootverse_first(images)[:3]},'at':0,'enriched':False}
 
     def response(self,item,enrich=False,refresh=False):
         cached=self.cached(item)
@@ -82,7 +86,7 @@ class Media:
         if not self.settings()['providers']['offline'] and (refresh or stale or (enrich and not cached.get('enriched'))):self.schedule(item['id'],enrich,0 if enrich else 1,refresh)
         value=cached.get('data') or {};value={**value}
         owned=self.own(item)
-        auto=[x for x in value.get('images',[]) if self.confined(x.get('path','')) and (self.root/x['path']).is_file()]
+        auto=self.lootverse_first([x for x in value.get('images',[]) if self.confined(x.get('path','')) and (self.root/x['path']).is_file()])
         value['images']=(owned+auto)[:self.settings()['sources']['maxImages']]
         value['imageFolder']=self.folder(item).relative_to(self.root).as_posix()
         value['ownImages']=owned;value['automaticImages']=auto;value['id']=item['id']
@@ -119,7 +123,9 @@ class Media:
             if ident in self.active:
                 if (enrich and not self.active[ident]) or force:self.pending[ident]=(next(self.serial),enrich,priority,force)
                 return
-            if old and (old[1] or not enrich) and not force:return
+            # Ein geöffnetes Item überholt eine wartende Sammelprüfung (kleinere Zahl = früher).
+            if old and (old[1] or not enrich) and not force and old[2]<=priority:return
+            if old:enrich=enrich or old[1];force=force or old[3]
             number=next(self.serial);self.pending[ident]=(number,enrich,priority,force);self.queue.put((priority,number,ident))
     def start(self):
         for _ in range(2):threading.Thread(target=self.worker,daemon=True).start()
@@ -162,6 +168,19 @@ class Media:
             if wiki and wiki.get('images') and not candidates:notes.append('Wiki-API-Bild nicht übernommen: Auf der UUID-geprüften Itemseite ist kein passendes Bild hinterlegt.')
             # The API may confuse identically named entities. Never accept its image solely on UUID.
             # Direct MediaWiki candidates already identify the primary image of the exact item page.
+        if flags.get('lootverse'):
+            # Erst der genaue Klassenname, dann die Variante mit _scitem. Ein 404 ist normal und kein Fehler.
+            found=None
+            for candidate in self.fetcher.lootverse(item):
+                known=next((x for x in images if x.get('remoteUrl')==candidate['url'] and (self.root/x.get('path','missing')).is_file()),None)
+                if known:found=known;break
+                try:
+                    found=self.download(item,candidate)
+                    if not any(x.get('sha256')==found['sha256'] for x in images):images.insert(0,found)
+                    break
+                except (OSError,ValueError):continue
+            sources['lootverse']={'ok':True,'checkedAt':now(),'data':{'found':bool(found)}}
+            self.fetcher.health['lootverse']={'ok':True,'at':now(),'detail':'Bild gefunden' if found else 'Kein Bild zu diesem Item'}
         if flags['cornerstone'] and (enrich or not candidates):
             cs=run('cornerstone',lambda:self.fetcher.cornerstone(item))
             if cs:candidates+=cs.get('images',[])
@@ -171,6 +190,7 @@ class Media:
                 value=self.download(item,candidate)
                 if not any(x.get('sha256')==value['sha256'] for x in images):images.append(value)
             except (OSError,ValueError) as e:notes.append(candidate['source']+': Bild derzeit nicht abrufbar.')
+        images=self.lootverse_first(images)
         data.update({'images':images[:3],'sources':sources,'notes':notes,'identity':{'uuid':item['id'],'category':item['category'],'subcategory':item['subcategory'],'manufacturer':item['manufacturer']}})
         atomic_json(self.state/'dossiers'/(item['id']+'.json'),{'data':data,'at':time.time(),'updatedAt':now(),'enriched':cached.get('enriched',False)})
         with self.lock:self.revision+=1
@@ -198,6 +218,13 @@ class Media:
     def stats(self):
         count,size=self.totals()
         return {'files':count,'bytes':size,'pending':len(self.pending),'active':len(self.active),'revision':self.revision,'root':str(self.root),'health':self.fetcher.health,'offline':self.settings()['providers']['offline']}
+    def refresh_all(self):
+        # 6.0.23: Alle Items neu prüfen, z. B. damit eine neue Bildquelle überall ankommt. Niedrigste Priorität.
+        if self.settings()['providers']['offline']:return {'ok':False,'queued':0,'message':'Offline-Modus: Externe Quellen sind abgeschaltet, es wird nichts geprüft.'}
+        self.initialize()
+        for item in self.catalog.refresh():self.schedule(item['id'],False,3)
+        queued=len(self.pending)
+        return {'ok':True,'queued':queued,'message':f'{queued} Items werden im Hintergrund neu geprüft. Das dauert etwa 30 bis 60 Minuten. Items, die du öffnest, kommen zuerst dran.'}
     def prepare(self):
         self.initialize()
         for item in self.catalog.refresh():

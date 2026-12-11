@@ -10,7 +10,7 @@ ArchiveLayouts.configureVariant=function(){
 };
 const originalClearVariant=ArchiveLayouts.clearVariant;
 ArchiveLayouts.clearVariant=function(){document.querySelector('.next-hero-art')?.remove();document.querySelector('.obsidian-dock')?.removeAttribute('data-floating');originalClearVariant.call(this);};
-const sourceNames={wiki:'Star Citizen Wiki API',mediawiki:'StarCitizen.tools',cornerstone:'Cornerstone'};
+const sourceNames={wiki:'Star Citizen Wiki API',mediawiki:'StarCitizen.tools',cornerstone:'Cornerstone',lootverse:'Loot Verse'};
 let intelTimer=0;
 function renderV3Intel(item,dossier,token){
  if(token!==state.detailToken)return;

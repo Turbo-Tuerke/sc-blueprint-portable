@@ -14,7 +14,9 @@ from pathlib import Path
 from .common import UUID, atomic_json, now, read_json
 
 # 5.4.0: UEX, CitizenHQ und FleetYards entfernt (Quellen-Unabhaengigkeit, Phase 1).
-HOSTS={'api.star-citizen.wiki','starcitizen.tools','media.starcitizen.tools','finder.cstone.space','cstone.space'}
+# 6.0.23: Loot Verse (Bilder mit Zustimmung von Oshida, Discord-DM vom 11.12.2026).
+HOSTS={'api.star-citizen.wiki','starcitizen.tools','media.starcitizen.tools','finder.cstone.space','cstone.space','loot-verse.com'}
+LOOTVERSE_CLASS=re.compile(r'[a-z0-9_]{3,120}')
 class AllowedRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,req,fp,code,msg,headers,newurl):
         check_url(newurl)
@@ -88,6 +90,26 @@ class Fetcher:
                     out['images'].append({'url':info.get('thumburl') or info['url'],'original':info['url'],'source':'StarCitizen.tools','sourceUrl':info.get('descriptionurl') or out['url'],'credit':plain('Artist'),'license':plain('LicenseShortName'),'verifiedUuid':item['uuid'],'proof':out['url']})
             return out
         return {'images':[],'verified':False}
+    def lootverse(self,item):
+        # Loot Verse benennt seine Renders nach dem Klassennamen des Items (klein geschrieben).
+        # Quelle 1: INI-Schluessel des Katalogs (item_Name<klasse> bzw. item_Name_<klasse>).
+        # Quelle 2: Bauplan-Tag aus SCMDB (BP_CRAFT_<klasse>); hilft bei neuen Items, die nur "uuid:..." als INI haben.
+        ini=item.get('ini') or ''
+        names=[re.sub(r'^item_name_?','',ini,flags=re.I).lower()]
+        if names[0]==ini.lower():names=[]
+        tag=str(((item.get('scmdb') or {}).get('blueprint') or {}).get('tag') or '')
+        # Einzelne Tags kommen ohne Vorsilbe (z. B. Monolith Helmet Shadowflux); die Regex unten prueft das Ergebnis.
+        if tag:names.append(re.sub(r'^BP_CRAFT_','',tag,flags=re.I).lower())
+        keys=[]
+        for name in names:
+            if not LOOTVERSE_CLASS.fullmatch(name):continue
+            for key in [name] if name.endswith('_scitem') else [name,name+'_scitem']:
+                if key not in keys:keys.append(key)
+        out=[]
+        for key in keys:
+            url='https://loot-verse.com/thumbs/'+key+'.webp'
+            out.append({'url':url,'original':url,'source':'Loot Verse','sourceUrl':'https://loot-verse.com/','credit':'Oshida (Loot Verse)','license':'Mit Zustimmung des Betreibers; Spielinhalt \u00a9 Cloud Imperium','verifiedUuid':item['uuid'],'proof':tag or ini,'alternative':key!=keys[0]})
+        return out
     def cornerstone(self,item):
         url='https://finder.cstone.space/Search/'+item['uuid'];text=self.get('cornerstone',url,False)
         if not re.search(r'_ReportDataUpdate\?id='+re.escape(item['uuid']),html.unescape(text),re.I):raise ValueError('Cornerstone: Item-Identität auf der Seite nicht bestätigt.')

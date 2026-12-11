@@ -1,6 +1,6 @@
 # SC Blueprint Dashboard – Portable Version
 
-**Version 6.0.22** · Windows 10/11 (64 Bit) · Deutsch und Englisch
+**Version 6.0.23** · Windows 10/11 (64 Bit) · Deutsch und Englisch
 
 <p align="center">
   <a href="https://github.com/Turbo-Tuerke/sc-blueprint-portable/releases/latest"><img src="https://img.shields.io/github/v/release/Turbo-Tuerke/sc-blueprint-portable?label=Download&style=for-the-badge&logo=windows&color=2ea043" alt="Download: neueste Version / latest version"></a>

@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get('SCBP_DATA', ROOT / 'data'))
 STATE = Path(os.environ.get('SCBP_STATE', ROOT / 'state'))
 MEDIA = Path(os.environ.get('SCBP_MEDIA', ROOT / 'media'))
-VERSION = '6.0.22'
+VERSION = '6.0.23'
 # 5.0: SCBP_MODE=standalone -> Einzelversion für Windows/Bazzite (kein NAS, integrierter Log-Leser)
 STANDALONE = os.environ.get('SCBP_MODE','').lower()=='standalone'
 THEMES = ['aurum','polaris','sentinel','obsidian','atlas','vanguard','aurora','eclipse','forge','meridian','halo','nocturne']
@@ -45,7 +45,7 @@ DEFAULTS = {
  'deployment': {'dashboardUrl':'','publishedPort':8188,'nasProjectPath':'/volume1/docker/sc-blueprint-dashboard','mediaPath':'/volume1/docker/sc-blueprint-dashboard/media'},
  'obs': {'theme':'inherit','layout':'strip','status':'open','interval':20,'allMissions':False,'showImage':True,
   'transparent':True,'resolution':'1920x1080','item':'','mission':''},
- 'providers': {'wiki':True,'mediawiki':True,'cornerstone':True,'offline':False},
+ 'providers': {'wiki':True,'mediawiki':True,'cornerstone':True,'lootverse':True,'offline':False},
  'scanner': {'gameLog':r'D:\Roberts Space Industries\StarCitizen\LIVE\Game.log','backups':r'D:\Roberts Space Industries\StarCitizen\LIVE\LogBackups','scanBackups':True,'correlationSeconds':5,'autoDossier':False,'autoMissionObs':True},
  'alerts': {'enabled':True,'durationSeconds':15,'detailDurationSeconds':15,'rewardDurationSeconds':15,'imageIntervalSeconds':5,'queueMaxAgeSeconds':600,'position':'bottom-right'},
 }
@@ -630,6 +630,7 @@ class Handler(SimpleHTTPRequestHandler):
     if body.get('id'):return self.reply(svc['media'].response(svc['catalog'].get(body['id']),True,True))
     svc['media'].initialize();svc['media'].revision+=1;return self.reply({'ok':True,'message':'Eigene Bilder neu eingelesen.'})
    if path=='/api/media/prepare':return self.reply(svc['media'].prepare())
+   if path=='/api/media/refresh-all':return self.reply(svc['media'].refresh_all())
    if path=='/api/obs/test':
     keys=body.get('items') or [i['id'] for i in svc['catalog'].refresh()[:3]]
     if not isinstance(keys,list) or len(keys)>6:raise ValueError('Maximal sechs Test-Items auswählen.')

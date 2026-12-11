@@ -134,6 +134,7 @@
   window.SCBP_I18N_RULES = (window.SCBP_I18N_RULES || []).concat([
     [/^(\d+) \/ (\d+) Items ausgewählt$/, '$1 / $2 items selected'],
     [/^(\d+) Ergebnisse$/, '$1 results'],
+    [/^(\d+) Items werden im Hintergrund neu geprüft\. Das dauert etwa 30 bis 60 Minuten\. Items, die du öffnest, kommen zuerst dran\.$/, '$1 items are being rechecked in the background. This takes about 30 to 60 minutes. Items you open go first.'],
     [/^([\d.]+) Fundorte$/, '$1 locations'],
     [/^1 Fundort$/, '1 location'],
     [/^([\d.]+) PASSENDE AUFTRÄGE$/, '$1 MATCHING MISSIONS'],
@@ -280,6 +281,9 @@
     'hinein – oder lade die Bilder direkt hier hoch. Maximal drei eigene Ansichten, jeweils bis 12 MB. Ein Citadel-Rüstungsteil und der Citadel-Schildgenerator bleiben getrennt.':
       '– or upload the images directly here. At most three own views, up to 12 MB each. A Citadel armour piece and the Citadel shield generator stay separate.',
     '0 blendet Bilder aus. Maximal drei Ansichten.': '0 hides images. At most three views.', 'Fehlende Bilder im Hintergrund prüfen': 'Check missing images in the background',
+    'Alle Items neu prüfen': 'Recheck all items',
+    'Alle Items neu prüfen? Das läuft etwa 30 bis 60 Minuten im Hintergrund. Eigene Bilder bleiben unverändert.': 'Recheck all items? This runs in the background for about 30 to 60 minutes. Your own images stay unchanged.',
+    'Offline-Modus: Externe Quellen sind abgeschaltet, es wird nichts geprüft.': 'Offline mode: external sources are switched off, nothing is checked.',
     'Wechsel zwischen vorhandenen Bildern.': 'Switch between available images.', 'Bildwechsel · Sekunden': 'Image change · seconds', 'Suche verfeinern, um weitere Items zu finden.': 'Refine the search to find more items.',
     'ANSICHT 01': 'VIEW 01', 'ANSICHT 02': 'VIEW 02', 'ANSICHT 03': 'VIEW 03', 'oder': 'or',
     'In OBS verbinden': 'Connect in OBS', 'OBS-Adresse kopieren': 'Copy OBS address', 'Browserquelle öffnen ↗': 'Open browser source ↗', 'Link kopieren': 'Copy link', 'URL kopieren': 'Copy URL',
@@ -403,6 +407,10 @@
       'Game messages, catalog and translations are processed on this PC while the dashboard is running.',
     'SCMDB liefert Fundwege und Belohnungs-Pools. Die deutsche Sprachdatei ergänzt Aufträge und Quellen. Bilder werden über UUID-geprüfte Wiki-Seiten oder Cornerstone zugeordnet und dauerhaft gespeichert. Fehlende Übersetzungen bleiben erkennbar.':
       'SCMDB provides ways to find and reward pools. The German language file adds missions and sources. Images are matched via UUID-checked wiki pages or Cornerstone and stored permanently. Missing translations stay visible.',
+    'SCMDB liefert Fundwege und Belohnungs-Pools. Die deutsche Sprachdatei ergänzt Aufträge und Quellen. Bilder werden über UUID-geprüfte Wiki-Seiten, Cornerstone oder Loot Verse (Klassenname aus den Spieldateien) zugeordnet und dauerhaft gespeichert. Fehlende Übersetzungen bleiben erkennbar.':
+      'SCMDB provides ways to find and reward pools. The German language file adds missions and sources. Images are matched via UUID-checked wiki pages, Cornerstone or Loot Verse (class name from the game files) and stored permanently. Missing translations stay visible.',
+    'Loot Verse · Itembilder': 'Loot Verse · item images',
+    'Renders aus den Spieldateien, zugeordnet über den Klassennamen des Items. Genutzt mit Zustimmung des Betreibers (Oshida).': 'Renders from the game files, matched by the item class name. Used with permission of the operator (Oshida).',
     'Bildarchiv & eigene Bilder ↗': 'Image archive & own images ↗', 'Vorschau · noch nicht gespeichert': 'Preview · not saved yet',
     // OBS, Logscanner, Bilder, Live
     'Dein vorhandener Bestand ist die Ausgangsbasis. Neue Funde erscheinen hier automatisch.': 'Your existing collection is the baseline. New finds appear here automatically.',

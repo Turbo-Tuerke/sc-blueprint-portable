@@ -22,7 +22,7 @@ const fields=[
  ['syncFields','sync','pollSeconds','Lokale Prüfung · Sekunden','number',[5,3600]],
  ['syncFields','sync','externalRefreshHours','SCMDB & Übersetzung · Stunden','number',[1,168]],
  ['providerFields','providers','offline','Offline-Modus · keine externen Abrufe','checkbox'],
- ...[['wiki','Star Citizen Wiki API'],['mediawiki','StarCitizen.tools · direkter Bildzugriff'],['cornerstone','Cornerstone · Itemseiten & Bilder']].map(([key,label])=>['providerFields','providers',key,label,'checkbox']),
+ ...[['wiki','Star Citizen Wiki API'],['mediawiki','StarCitizen.tools · direkter Bildzugriff'],['cornerstone','Cornerstone · Itemseiten & Bilder'],['lootverse','Loot Verse · Itembilder']].map(([key,label])=>['providerFields','providers',key,label,'checkbox']),
  ['sourceFields','sources','maxImages','Bilder pro Item','number',[0,3],'0 blendet Bilder aus. Maximal drei Ansichten.'],
  ['sourceFields','sources','maxMissions','Fundwege pro Item','number',[1,50],'Wird beim nächsten Snapshot-Aufbau angewendet.'],
  ['advancedSourceFields','sources','scmdbUrl','SCMDB-Datenadresse','url',null,null,'wide'],
