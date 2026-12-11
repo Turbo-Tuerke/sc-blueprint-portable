@@ -99,7 +99,11 @@ class Fetcher:
         if names[0]==ini.lower():names=[]
         tag=str(((item.get('scmdb') or {}).get('blueprint') or {}).get('tag') or '')
         # Einzelne Tags kommen ohne Vorsilbe (z. B. Monolith Helmet Shadowflux); die Regex unten prueft das Ergebnis.
-        if tag:names.append(re.sub(r'^BP_CRAFT_','',tag,flags=re.I).lower())
+        if tag:
+            craft=re.sub(r'^BP_CRAFT_','',tag,flags=re.I).lower()
+            # Tankduesen: Bauplan heisst Nozzle_FuelGiver_*, das hergestellte Item (und Bild) Fuel_Nozzle_* (Hinweis Oshida, 11.12.2026).
+            if craft.startswith('nozzle_fuelgiver_'):names.append('fuel_nozzle_'+craft[len('nozzle_fuelgiver_'):])
+            names.append(craft)
         keys=[]
         for name in names:
             if not LOOTVERSE_CLASS.fullmatch(name):continue
