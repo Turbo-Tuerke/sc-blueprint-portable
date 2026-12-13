@@ -470,3 +470,28 @@
     [/^(.+) · (AKTIV|EVENT \/ INAKTIV)$/, function (m, who, s) { return (who === 'AUFTRAG' ? 'MISSION' : who) + ' · ' + (s === 'AKTIV' ? 'ACTIVE' : 'EVENT / INACTIVE'); }]
   );
 })();
+/* 6.1 (13.12.2026): 3D-Modelle lokal aus der Data.p4k (Portable, Einstellungen → Daten & Sprache) */
+(function () {
+  'use strict';
+  var D = window.SCBP_I18N = window.SCBP_I18N || {};
+  var add = function (o) { for (var k in o) D[k] = o[k]; };
+  add({
+    '3D-Modelle aus deiner Spielinstallation': '3D models from your game installation',
+    'Das Dashboard liest dafür nur Modell-, Material- und Texturdateien aus deiner eigenen Data.p4k. Nichts wird hochgeladen oder weitergegeben. Das Einrichten dauert etwa eine halbe Minute; jedes Modell wird erst beim ersten Öffnen gebaut. Nach einem Spiel-Patch richtet es sich von selbst neu ein.':
+      'For this, the dashboard only reads model, material and texture files from your own Data.p4k. Nothing is uploaded or shared. Setup takes about half a minute; each model is built the first time you open it. After a game patch it sets itself up again automatically.',
+    'KONFIGURATION': 'CONFIGURATION',
+    '3D-Status wird geprüft …': 'Checking 3D status …', '3D-Modelle einrichten': 'Set up 3D models', 'Neu einrichten': 'Set up again',
+    '3D-Daten löschen': 'Delete 3D data', 'Noch nicht eingerichtet.': 'Not set up yet.',
+    'Dafür braucht die Portable Python 3.14 oder neuer.': 'This needs Python 3.14 or newer in the portable version.',
+    'numpy oder Pillow fehlt in der Portable.': 'numpy or Pillow is missing in the portable version.',
+    'Die 3D-Werkzeuge fehlen in der Portable.': 'The 3D tools are missing in the portable version.'
+  });
+  var phase = { 'Start': 'Starting', 'Inhaltsverzeichnis der Data.p4k lesen': 'Reading the Data.p4k index', 'Spieldatenbank lesen': 'Reading the game database', 'Items zuordnen': 'Matching items', 'Fertig': 'Done' };
+  window.SCBP_I18N_RULES = (window.SCBP_I18N_RULES || []).concat([
+    [/^Eingerichtet: (\d+) Items mit 3D-Modell · (\d+) Modelle gebaut \(([\d.]+) MB\)( · Spiel-Patch erkannt, wird beim nächsten Öffnen neu eingerichtet\.)?$/, function (m, n, g, mb, p) {
+      return 'Set up: ' + n + ' items with a 3D model · ' + g + ' models built (' + mb + ' MB)' + (p ? ' · Game patch detected, will be set up again on next open.' : ''); }],
+    [/^Einrichtung läuft: (.+) …$/, function (m, p) { return 'Setting up: ' + (phase[p] || p) + ' …'; }],
+    [/^Einrichtung fehlgeschlagen: (.+)$/, 'Setup failed: $1'],
+    [/^Data\.p4k nicht gefunden: (.+)\. Bitte den Spielordner unter „Dieser PC & Pfade“ prüfen\.$/, 'Data.p4k not found: $1. Please check the game folder under “This PC & paths”.']
+  ]);
+})();

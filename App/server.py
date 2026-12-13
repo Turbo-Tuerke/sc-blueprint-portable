@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get('SCBP_DATA', ROOT / 'data'))
 STATE = Path(os.environ.get('SCBP_STATE', ROOT / 'state'))
 MEDIA = Path(os.environ.get('SCBP_MEDIA', ROOT / 'media'))
-VERSION = '6.0.24'
+VERSION = '6.1.0'
 # 5.0: SCBP_MODE=standalone -> Einzelversion für Windows/Bazzite (kein NAS, integrierter Log-Leser)
 STANDALONE = os.environ.get('SCBP_MODE','').lower()=='standalone'
 THEMES = ['aurum','polaris','sentinel','obsidian','atlas','vanguard','aurora','eclipse','forge','meridian','halo','nocturne']
@@ -311,7 +311,7 @@ def hub_current(svc):
 def cache_policy(raw_path):
  """Versioned assets (?v=...) never change; everything else static is revalidated."""
  parts=urllib.parse.urlsplit(raw_path);path=parts.path
- if path.startswith(('/api/','/data/')) or path in ['/healthz','/health']:return None
+ if path.startswith(('/api/','/data/')) or path in ['/healthz','/health'] or (path.startswith('/3d/') and len(path)>4):return None
  versioned='v' in urllib.parse.parse_qs(parts.query)
  if path.startswith('/media/'):return 'public, max-age=31536000, immutable' if versioned else 'no-cache'
  if path.endswith(('.js','.css')):return 'public, max-age=31536000, immutable' if versioned else 'no-cache'
@@ -401,6 +401,31 @@ def cached_reply(obj,lang,compact=False):
     return entry
 
 
+# 13.12.2026 (Entscheidung des Nutzers): Die Portable baut 3D-Modelle lokal aus der Data.p4k des Spielers (scbp/lokal3d.py).
+# Nichts wird heruntergeladen oder weitergegeben. Der Spielordner kommt aus den Einstellungen (paths.scRoot + channel).
+LOKAL3D=[None];LOKAL3D_LOCK=threading.Lock()
+def lokal3d():
+    with LOKAL3D_LOCK:
+        if LOKAL3D[0] is None:
+            from scbp.lokal3d import Lokal3D
+            def items():
+                svc=services();return (svc['sources'].active_snapshot() or svc['sources'].legacy_snapshot() or {}).get('items') or []
+            LOKAL3D[0]=Lokal3D(MEDIA/'3d',DATA/'3d-arbeit',items,lambda t:print(t,flush=True))
+        return LOKAL3D[0]
+def lokal3d_p4k():
+    from scbp.lokal3d import p4k_pfad
+    paths=config()['settings']['paths'];return p4k_pfad(paths.get('scRoot'),paths.get('channel'))
+def lokal3d_pruefen():
+    """nach einem Spiel-Patch (andere Data.p4k) von selbst neu einrichten, sonst neue Dashboard-Items zuordnen"""
+    l=lokal3d();p4k=lokal3d_p4k();st=l.status(p4k)
+    if not st['eingerichtet'] or st['laeuft'] or st['bereit'] or not st['gefunden']:return
+    if st['veraltet']:l.einrichten(p4k);return
+    snap=STATE/'catalog'/'snapshot.json'
+    try:
+        if snap.stat().st_mtime>(MEDIA/'3d'/'katalog.json').stat().st_mtime:l.zuordnen(p4k)
+    except (OSError,ValueError):pass
+
+
 class Handler(SimpleHTTPRequestHandler):
  def __init__(self,*args,**kwargs):super().__init__(*args,directory=str(ROOT/'dist'),**kwargs)
  def log_message(self,fmt,*args):
@@ -475,12 +500,62 @@ class Handler(SimpleHTTPRequestHandler):
    candidate=services()['media'].confined(decoded[7:])
    return str(candidate) if candidate and candidate.suffix.lower() in EXTENSIONS and candidate.is_file() else str(ROOT/'nonexistent')
   return super().translate_path(path)
+ def serve_3d(self,rel,q):
+  """13.12.2026: 3D-Modelle für das Bild-Popup aus MEDIA/3d. NAS: Kopie ausgewählter Modelle aus dem 3D-Katalog der
+  Zentrale. Portable: lokal aus der Data.p4k des Spielers gebaut, ein Modell erst beim Öffnen (scbp/lokal3d.py).
+  /3d/katalog.json, /3d/modell?klasse=…, /3d/daten/(geo|tex)/<datei>. Den Betrachter liefert dist/3d/index.html."""
+  root=MEDIA/'3d'
+  if STANDALONE and rel=='katalog.json':
+   try:lokal3d_pruefen()
+   except Exception as exc:print('3D lokal: Prüfung fehlgeschlagen: '+str(exc)[:200],flush=True)
+  if not root.is_dir():return self.reply({'fehler':'Keine 3D-Modelle vorhanden.'},404)
+  datei=lambda r:root/r
+  def lesen(f,leer):
+   try:return json.loads(f.read_text('utf-8'))
+   except (OSError,ValueError,AttributeError):return leer
+  if rel=='katalog.json':file=datei('katalog.json');ctype='application/json'
+  elif rel=='modell':
+   klasse=(q.get('klasse',[''])[0] or '').strip().lower()
+   eintrag={str(e.get('klasse','')).lower():e for e in lesen(datei('katalog.json'),[]) if isinstance(e,dict)}.get(klasse)
+   key={str(k).lower():v for k,v in lesen(datei('daten/klassen.json'),{}).items()}.get(klasse,'')
+   gueltig=bool(eintrag) and bool(re.fullmatch(r'[0-9a-f]{16}',key or ''))
+   if gueltig and STANDALONE and not (root/'daten'/'modell'/f'{key}.json').is_file():
+    try:lokal3d().modell(lokal3d_p4k(),key)   # erstes Öffnen: nur die Dateien dieses Modells aus der Data.p4k lesen
+    except Exception as exc:print('3D lokal: Modell nicht gebaut: '+str(exc)[:200],flush=True)
+   modell=lesen(datei(f'daten/modell/{key}.json'),None) if gueltig else None
+   if not modell:return self.reply({'fehler':'Dieses Modell ließ sich nicht aus deiner Spielinstallation lesen.' if STANDALONE and gueltig else 'Dieses Modell liegt nicht im Dashboard.'},404)
+   try:stand=int((root/('_lokal.json' if STANDALONE else '_sync.json')).stat().st_mtime)
+   except OSError:stand=0
+   return self.reply({**modell,'eintrag':eintrag,'stand':stand})
+  elif re.fullmatch(r'daten/(geo|tex)/[A-Za-z0-9._-]{1,120}',rel) and '..' not in rel:
+   file=datei(rel);ctype='image/webp' if rel.endswith('.webp') else 'application/octet-stream'
+  else:return self.reply({'fehler':'Nicht gefunden.'},404)
+  # Modelldateien 30 Tage im Browser-Cache. Der Betrachter hängt ?v=<Stand des letzten Abgleichs> an, nach einem Abgleich
+  # also neue Adressen. Ohne ?v hilft der ETag (Größe und Änderungszeit → 304 ohne Daten).
+  try:st=file.stat()
+  except OSError:return self.reply({'fehler':'Nicht gefunden.'},404)
+  etag=f'"{st.st_size:x}-{int(st.st_mtime):x}"';cache='no-cache' if rel=='katalog.json' else ('private, max-age=2592000, immutable' if q.get('v') else 'private, max-age=3600')
+  if self.headers.get('If-None-Match')==etag:
+   self.send_response(304);self.send_header('ETag',etag);self.send_header('Cache-Control',cache);self.end_headers();return
+  try:body=file.read_bytes()
+  except OSError:return self.reply({'fehler':'Nicht gefunden.'},404)
+  self.send_response(200);self.send_header('Content-Type',ctype);self.send_header('Cache-Control',cache);self.send_header('ETag',etag)
+  self.send_header('Content-Length',str(len(body)));self.end_headers()
+  # In 64-KB-Stücken: ein einzelnes write() mit ~2 MB brach unter Windows bei gleichzeitigen Abrufen nach rund 19 s
+  # unvollständig ab (Test 13.12.2026: 22 von 48 Abrufen; in Stücken 0 von 48).
+  try:
+   for i in range(0,len(body),65536):self.wfile.write(body[i:i+65536])
+  except (BrokenPipeError,ConnectionResetError):pass
  def list_directory(self,path):self.send_error(403);return None
  def do_GET(self):
   parsed=urllib.parse.urlsplit(self.path);path=parsed.path;q=urllib.parse.parse_qs(parsed.query)
   try:
    if path=='/api/update':return self.reply(update_status())
    if path in ['/healthz','/health']:return self.reply({'ok':True,'version':VERSION,'mode':'standalone' if STANDALONE else 'nas'})
+   if path.startswith('/3d/') and len(path)>4:return self.serve_3d(path[4:],q)
+   if path=='/api/3d-lokal':
+    if not STANDALONE:return self.reply({'fehler':'Nur in der Portable.'},404)
+    return self.reply(lokal3d().status(lokal3d_p4k()))
    if path=='/data/scmdb-items.json':
     svc=services();return self.reply(svc['sources'].active_snapshot() or svc['sources'].legacy_snapshot())
    if path=='/api/config':
@@ -565,6 +640,13 @@ class Handler(SimpleHTTPRequestHandler):
    if not 0<size<=1024*1024:return self.reply({'error':'Ungültige Anfragengröße.'},413)
    body=json.loads(self.rfile.read(size))
    if not isinstance(body,dict):raise ValueError('JSON-Objekt erwartet.')
+   if path=='/api/3d-lokal':
+    if not STANDALONE:return self.reply({'fehler':'Nur in der Portable.'},404)
+    l=lokal3d();p4k=lokal3d_p4k();aktion=body.get('aktion')
+    if aktion=='einrichten':l.einrichten(p4k)
+    elif aktion=='leeren':l.leeren()
+    else:return self.reply({'fehler':'Unbekannte Aktion.'},400)
+    return self.reply(l.status(p4k))
    if path in ['/api/config','/api/config/restore']:
     result=save_config(body,path.endswith('/restore'))
     if not result['settings']['alerts']['enabled']:services()['alerts'].clear()

@@ -1,6 +1,6 @@
 # SC Blueprint Dashboard – Portable Version
 
-**Version 6.0.24** · Windows 10/11 (64 Bit) · Deutsch und Englisch
+**Version 6.1.0** · Windows 10/11 (64 Bit) · Deutsch und Englisch
 
 <p align="center">
   <a href="https://github.com/Turbo-Tuerke/sc-blueprint-portable/releases/latest"><img src="https://img.shields.io/github/v/release/Turbo-Tuerke/sc-blueprint-portable?label=Download&style=for-the-badge&logo=windows&color=2ea043" alt="Download: neueste Version / latest version"></a>
@@ -51,8 +51,8 @@ Ausführlich mit Bildern: [Installationsanleitung.pdf](Installationsanleitung.pd
 
 Dieses Repository enthält das Programm ohne die Python-Laufzeit. Zwei Wege:
 
-- **Mit installiertem Python 3.12 oder neuer:** im Repository-Ordner `python App\portable.py` ausführen.
-- **Wie im fertigen Paket:** das eingebettete Python 3.12 für Windows (x64) von python.org in einen Ordner `Runtime` neben `App` entpacken; danach funktioniert `Start.cmd`.
+- **Mit installiertem Python 3.14 oder neuer:** im Repository-Ordner `python App\portable.py` ausführen. Für die 3D-Modelle zusätzlich `pip install numpy pillow`.
+- **Wie im fertigen Paket:** das eingebettete Python 3.14 für Windows (x64) von python.org in einen Ordner `Runtime` neben `App` entpacken; danach funktioniert `Start.cmd`. Die 3D-Modelle brauchen zusätzlich numpy und Pillow; beides bringt nur das fertige Paket mit.
 
 Es werden keine weiteren Pakete benötigt.
 

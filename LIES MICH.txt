@@ -1,4 +1,4 @@
-﻿SC BLUEPRINT DASHBOARD 6.0.24 - PORTABLE VERSION FUER WINDOWS (64 BIT)
+﻿SC BLUEPRINT DASHBOARD 6.1.0 - PORTABLE VERSION FUER WINDOWS (64 BIT)
 
 START
 1. ZIP vollstaendig in einen eigenen Ordner entpacken (nicht direkt aus dem ZIP starten).
@@ -6,7 +6,7 @@ START
    http://127.0.0.1:8188/
 3. Zum Beenden "Beenden.cmd" doppelt anklicken.
 
-Keine Installation noetig: Python 3.12 liegt im Ordner "Runtime". Kein NAS, kein Docker.
+Keine Installation noetig: Python 3.14 liegt im Ordner "Runtime". Kein NAS, kein Docker.
 Fuer Windows 10/11 x64.
 
 BEIM ERSTEN START

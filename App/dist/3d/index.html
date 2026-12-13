@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3D-Modell – SC Blueprint Dashboard</title>
+<!--
+  Fassung für das Blueprint Dashboard (NAS, 13.12.2026): immer eingebettet, für das Bild-Popup (/assets/image-popup.js).
+  Modelle liegen in media/3d (Kopie ausgewählter Modelle aus dem 3D-Katalog der Zentrale), ausgeliefert von server.py unter /3d/.
+  Nie in die Portable (build-portable.py: DIST_SKIP '3d').
+
+  Ursprung: Fassung für die Agenten-Zentrale (0.55.0): Quelle ist projekte/sc-3d-katalog/web/index.html, ergänzt um die Leiste
+  „← Zentrale · Stand · Modelle aktualisieren“ (#zbar). Die Modelle zieht der PC, die Zentrale liefert sie unter /3d/ aus.
+
+  3D-Katalog: Rüstungen, Waffen, Werkzeug, Anbauteile, Munition, Schiffsmodule und Fahrzeuge aus den Spieldaten.
+  Eine Datei, ohne fremde Bibliothek (reines WebGL 2). Aufbau der Daten: siehe UEBERGABE.md.
+  Katalog:  katalog.json (tools/sc3d.py katalog)
+  Modelle:  modell?klasse=…  – der Server (server.py) liefert das Modell und zieht es beim ersten Ansehen aus dem Spielarchiv.
+            Alles vorab ziehen: python tools/sc3d.py ziehen
+  Material: Schicht-Shader des Spiels („LayerBlend“, bis zu vier Schichten über eine Maske), einfache Materialien (eine Farb- und
+            Normalentextur), Glas und Leuchtflächen. Abnutzung und Aufkleber werden nicht gezeichnet.
+  Parameter: ?klasse=… öffnet ein Modell · ?kat=Waffen · ?suche=… · ?ny=-1 dreht die Grünrichtung der Normalenkarten · ?drehen=0
+-->
+<style>
+:root{--f:#c9a45c;--h:#e9edf2;--d:#8792a2;--bg:#0b0e12;--l:#232c38;--p:rgba(10,13,17,.86)}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--h);font-family:Bahnschrift,'Segoe UI',sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+canvas:active{cursor:grabbing}
+#liste{position:fixed;left:0;top:0;bottom:0;width:330px;background:var(--p);border-right:1px solid var(--l);display:flex;flex-direction:column;backdrop-filter:blur(6px)}
+#kopf{padding:16px 16px 10px}
+h1{margin:0;font-size:22px;letter-spacing:5px;font-weight:600}
+.u{color:var(--f);font-size:10.5px;letter-spacing:2.5px;margin:3px 0 12px}
+#kats{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:9px}
+#kats button,.kn{font:inherit;font-size:11.5px;letter-spacing:.5px;color:var(--h);background:#121821;border:1px solid var(--l);padding:4px 7px;cursor:pointer}
+#kats button:hover{border-color:#3b4a5e} #kats button.an{border-color:var(--f);background:#1b1a14;color:#fff}
+#kats button small{color:var(--d);margin-left:4px;font-size:10px}
+input[type=search],select{font:inherit;font-size:13px;background:#121821;color:var(--h);border:1px solid var(--l);padding:6px 8px;width:100%;box-sizing:border-box;outline:none}
+input[type=search]:focus{border-color:var(--f)}
+.zeile2{display:grid;grid-template-columns:1fr 118px;gap:5px}
+#anz{font-size:10.5px;color:var(--d);letter-spacing:1px;margin-top:7px}
+#eintraege{flex:1;overflow-y:auto;border-top:1px solid var(--l)}
+#eintraege::-webkit-scrollbar{width:8px} #eintraege::-webkit-scrollbar-thumb{background:#2a3543}
+.e{padding:7px 16px;border-bottom:1px solid #161c25;cursor:pointer}
+.e:hover{background:#121821} .e.an{background:#1b1a14;box-shadow:inset 3px 0 0 var(--f)}
+.e b{display:block;font-size:13.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.e span{font-size:10.5px;color:var(--d);letter-spacing:.8px}
+#tafel{position:fixed;right:16px;top:16px;width:236px;background:var(--p);border:1px solid var(--l);padding:14px 14px 10px;backdrop-filter:blur(6px)}
+#tafel h2{margin:0;font-size:17px;letter-spacing:1.5px;font-weight:600;line-height:1.2}
+.t{font-size:10px;letter-spacing:2.5px;color:var(--d);margin:12px 0 5px}
+label{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:2px 0;cursor:pointer}
+input[type=checkbox]{accent-color:var(--f);width:14px;height:14px;margin:0}
+input[type=range]{width:100%;accent-color:var(--f)}
+.zwei{display:grid;grid-template-columns:1fr 1fr}
+#pal{display:flex;gap:3px;margin-top:6px} #pal i{flex:1;height:10px;border:1px solid var(--l)}
+#info{margin-top:10px;font-size:11px;line-height:1.5;color:var(--d);border-top:1px solid var(--l);padding-top:8px}
+#info em{color:#d8a04a;font-style:normal}
+#lade{position:fixed;left:calc(50% + 165px);top:50%;transform:translate(-50%,-50%);font-size:13px;letter-spacing:3px;color:var(--d);text-align:center;display:none}
+#lade b{display:block;width:260px;height:3px;background:var(--l);margin:12px auto 0} #lade b i{display:block;height:100%;width:0;background:var(--f);transition:width .2s}
+#hilfe{position:fixed;right:16px;bottom:12px;font-size:11px;letter-spacing:1px;color:#5d6877}
+#fehler{position:fixed;left:calc(50% + 165px);top:42%;transform:translateX(-50%);max-width:46vw;color:#ff6b5e;font-size:14px;white-space:pre-wrap;text-align:center}
+#zbar{display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.5px;color:var(--d);margin-bottom:12px}
+#zbar a{color:var(--f);text-decoration:none} #zbar a:hover{text-decoration:underline}
+#zstand{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#zakt:disabled{opacity:.5;cursor:default}
+#leer{position:fixed;left:calc(50% + 165px);top:50%;transform:translate(-50%,-50%);color:#4b5563;font-size:14px;letter-spacing:3px;text-align:center}
+/* 0.57.0 ?einbetten=1: nur Modell und Tafel, für das Bild-Popup des Blueprint Dashboards (iframe, gleiche NAS) */
+html.einbetten #liste,html.einbetten #info{display:none}
+html.einbetten #tafel{width:300px}
+html.einbetten #teile label{display:grid;grid-template-columns:14px 52px 1fr;gap:8px}
+html.einbetten .teilname{color:var(--d);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.einbetten #lade,html.einbetten #fehler,html.einbetten #leer{left:50%}
+html.einbetten #tafel{right:10px;top:10px}
+html.einbetten #ansicht:disabled,html.einbetten #fein:disabled{opacity:1;cursor:default}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="liste">
+  <div id="kopf">
+    <div id="zbar"><a href="/" title="Zurück zur Agenten-Zentrale">← Zentrale</a><span id="zstand"></span><button class="kn" id="zakt" title="Der PC zieht alle Modelle neu aus LIVE (nach einem Patch nur Neues oder Geändertes)">Modelle aktualisieren</button></div>
+    <h1>3D-KATALOG</h1>
+    <div class="u">STAR CITIZEN · AUS DEN SPIELDATEN</div>
+    <div id="kats"></div>
+    <div class="zeile2"><input type="search" id="suche" placeholder="Suchen …" autocomplete="off"><select id="art"></select></div>
+    <div id="anz"></div>
+  </div>
+  <div id="eintraege"></div>
+</div>
+<div id="tafel" style="display:none">
+  <h2 id="titel"></h2>
+  <div class="u" id="unter" style="margin-bottom:0"></div>
+  <div id="pal"></div>
+  <label id="satzzeile" style="margin-top:10px;display:none"><input type="checkbox" id="satz"> Ganzer Satz (Helm, Torso, Arme, Beine)</label>
+  <div class="t">TEILE</div>
+  <div id="teile"></div>
+  <div class="t">ANSICHT</div>
+  <select id="ansicht">
+    <option value="0">Fertig beleuchtet</option>
+    <option value="1">Nur Farbe (ohne Licht)</option>
+    <option value="2">Normalen</option>
+    <option value="3">Schichtmaske</option>
+    <option value="4">Verdeckung (Schatten in Ritzen)</option>
+  </select>
+  <div class="t">LICHT DREHEN</div>
+  <input type="range" id="licht" min="0" max="360" value="35">
+  <div class="zwei" style="margin-top:6px">
+    <label><input type="checkbox" id="drehen" checked> Drehen</label>
+    <label><input type="checkbox" id="fein" checked> Feinstruktur</label>
+  </div>
+  <div id="info"></div>
+</div>
+<div id="leer">LINKS EIN MODELL WÄHLEN</div>
+<div id="lade"><span id="ladetext">LADE …</span><b><i></i></b></div>
+<div id="hilfe">Ziehen: drehen · Mausrad: Abstand · Rechte Taste oder Umschalt: verschieben · Doppelklick: zurück</div>
+<div id="fehler"></div>
+<script>
+"use strict";
+const Q=new URLSearchParams(location.search), DATEN="daten/"; let STAND="";   /* ?v=… aus dem Server: neuer Abgleich = neue Adressen, kein alter Cache */
+const $=id=>document.getElementById(id);
+const cv=$("c"), gl=cv.getContext("webgl2",{antialias:true,alpha:false,powerPreference:"low-power"});
+const fehler=t=>{ $("fehler").textContent=t; $("lade").style.display="none"; };
+if (!gl) fehler("Dieser Browser kann kein WebGL 2 – der Betrachter braucht das.");
+/* Einbetten: keine Liste, Ansicht fest „Fertig beleuchtet“, Feinstruktur fest an */
+const EMB=true;   /* im Dashboard immer eingebettet */
+if (EMB){ document.documentElement.classList.add("einbetten");
+  const a=$("ansicht"); a.value="0"; [...a.options].forEach(o=>{ if (o.value!=="0") o.remove(); }); a.disabled=true;
+  $("fein").checked=true; $("fein").disabled=true;
+  /* Dashboard: Ansicht und Feinstruktur ausblenden (bleiben fest „Fertig beleuchtet“ und an) */
+  a.previousElementSibling.style.display="none"; a.style.display="none"; $("fein").closest("label").style.display="none"; }
+
+/* ---------- Shader ---------- */
+const VS=`#version 300 es
+layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec4 aTan; layout(location=3) in vec2 aUV;
+uniform mat4 uVP; out vec3 vPos; out vec3 vNor; out vec4 vTan; out vec2 vUV;
+void main(){ vPos=aPos; vNor=aNor; vTan=aTan; vUV=aUV; gl_Position=uVP*vec4(aPos,1.0); }`;
+const FS=`#version 300 es
+precision highp float;
+in vec3 vPos; in vec3 vNor; in vec4 vTan; in vec2 vUV; out vec4 o;
+uniform sampler2D uNorm,uBlend,uHal,uWear,uD0,uD1,uD2,uD3,uN0,uN1,uN2,uN3;
+uniform vec3 uTint[4]; uniform vec3 uF0[4]; uniform float uTile[4]; uniform float uGloss[4];
+uniform vec4 uHatD,uHatN,uDa; uniform vec3 uCam,uLeucht; uniform int uModus; uniform float uFein,uNY,uLicht,uAlpha;
+const float PI=3.14159265;
+vec3 lin(vec3 c){ return pow(c,vec3(2.2)); }
+void schicht(int i, sampler2D d, sampler2D n, float w, inout vec3 alb, inout vec3 f0, inout float gl, inout vec2 fein){
+  if (w<0.002) return; vec2 q=vUV*uTile[i];
+  vec3 c = uHatD[i]>0.5 ? lin(texture(d,q).rgb) : vec3(1.0);
+  alb+=w*c*uTint[i]; f0+=w*uF0[i]; gl+=w*uGloss[i];
+  if (uHatN[i]>0.5){ vec2 xy=texture(n,q).rg*2.0-1.0; xy.y*=uNY; fein+=w*xy; }
+}
+vec3 himmel(vec3 r){   /* einfache Umgebung für Spiegelungen: heller Himmel, dunkler Boden, ein weiches Fenster */
+  float h=smoothstep(-0.25,0.7,r.y); vec3 c=mix(vec3(0.035,0.038,0.045),vec3(0.42,0.47,0.56),h);
+  float f=max(0.0,dot(r,normalize(vec3(sin(uLicht)*0.7,0.6,cos(uLicht)*0.7)))); c+=vec3(1.0,0.95,0.86)*pow(f,24.0)*1.6; return c; }
+vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.0,1.0); }
+void main(){
+  vec4 bl=texture(uBlend,vUV); vec4 hal=texture(uHal,vUV);
+  /* Maske: Rot = Schicht 2, Grün = Schicht 3, Blau = Schicht 4, Rest = Schicht 1. Fehlt eine Schicht, fällt ihr Anteil an Schicht 1. */
+  float w2=bl.r*uDa.y, w3=bl.g*uDa.z, w4=bl.b*uDa.w; float s=w2+w3+w4; if (s>1.0){ w2/=s; w3/=s; w4/=s; s=1.0; } float w1=1.0-s;
+  vec3 alb=vec3(0.0), f0=vec3(0.0); float glanz=0.0; vec2 fein=vec2(0.0);
+  schicht(0,uD0,uN0,w1,alb,f0,glanz,fein); schicht(1,uD1,uN1,w2,alb,f0,glanz,fein); schicht(2,uD2,uN2,w3,alb,f0,glanz,fein); schicht(3,uD3,uN3,w4,alb,f0,glanz,fein);
+  float ao=hal.g; alb*=mix(0.72,1.0,hal.r);
+  vec3 V=normalize(uCam-vPos);
+  vec3 N=normalize(vNor); if (dot(N,V)<0.0) N=-N;   /* Innenflächen von hinten gesehen */
+  vec3 T=normalize(vTan.xyz-N*dot(N,vTan.xyz)), B=cross(N,T)*vTan.w;
+  vec2 nxy=texture(uNorm,vUV).rg*2.0-1.0; nxy.y*=uNY; nxy+=fein*0.55*uFein;
+  vec3 n=normalize(T*nxy.x+B*nxy.y+N*sqrt(max(0.05,1.0-dot(nxy,nxy))));
+  if (uModus==1){ o=vec4(pow(alb+f0*0.5,vec3(1.0/2.2)),1.0); return; }
+  if (uModus==2){ o=vec4(n*0.5+0.5,1.0); return; }
+  if (uModus==3){ o=vec4(w2+w1*0.12,w3+w1*0.12,w4+w1*0.12,1.0); return; }
+  if (uModus==4){ o=vec4(vec3(ao),1.0); return; }
+  float rauh=clamp(1.0-glanz,0.06,1.0), a=rauh*rauh, a2=a*a, NdV=max(dot(n,V),0.001);
+  vec3 L[3]; vec3 C[3];
+  L[0]=normalize(vec3(sin(uLicht)*0.8,0.75,cos(uLicht)*0.8)); C[0]=vec3(1.0,0.96,0.9)*3.0;
+  L[1]=normalize(vec3(sin(uLicht+2.3)*0.9,0.25,cos(uLicht+2.3)*0.9)); C[1]=vec3(0.55,0.68,0.95)*1.1;
+  L[2]=normalize(vec3(sin(uLicht+3.6)*0.9,0.55,cos(uLicht+3.6)*0.9)); C[2]=vec3(1.0,0.9,0.8)*1.6;
+  vec3 farbe=vec3(0.0), glanzlicht=vec3(0.0);
+  for (int i=0;i<3;i++){ float NdL=max(dot(n,L[i]),0.0); if (NdL<=0.0) continue; vec3 H=normalize(L[i]+V); float NdH=max(dot(n,H),0.0), VdH=max(dot(V,H),0.0);
+    float D=a2/(PI*pow(NdH*NdH*(a2-1.0)+1.0,2.0)); float k=(rauh+1.0)*(rauh+1.0)/8.0; float G=(NdL/(NdL*(1.0-k)+k))*(NdV/(NdV*(1.0-k)+k));
+    vec3 F=f0+(1.0-f0)*pow(1.0-VdH,5.0); farbe+=alb*(1.0-F)/PI*C[i]*NdL; glanzlicht+=D*G*F/(4.0*NdL*NdV+0.001)*C[i]*NdL; }
+  vec3 um=mix(vec3(0.05,0.045,0.04),vec3(0.26,0.29,0.34),n.y*0.5+0.5);
+  vec3 Fr=f0+(max(vec3(1.0-rauh),f0)-f0)*pow(1.0-NdV,5.0);
+  vec3 spiegel=glanzlicht+himmel(reflect(-V,n))*Fr*mix(1.0,0.25,rauh)*ao;
+  farbe+=alb*um*ao + alb*uLeucht;
+  /* Glas: die Fläche selbst ist fast durchsichtig, Spiegelungen bleiben voll sichtbar */
+  float al=uAlpha<1.0 ? clamp(uAlpha+max(max(spiegel.r,spiegel.g),spiegel.b)*0.8,0.0,1.0) : 1.0;
+  o=vec4(pow(aces(farbe+spiegel),vec3(1.0/2.2)),al);
+}`;
+function shader(typ,src){ const s=gl.createShader(typ); gl.shaderSource(s,src); gl.compileShader(s); if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+let prog, U={};
+function bauProg(){ prog=gl.createProgram(); gl.attachShader(prog,shader(gl.VERTEX_SHADER,VS)); gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,FS)); gl.linkProgram(prog);
+  if(!gl.getProgramParameter(prog,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+  gl.useProgram(prog);
+  for (const n of ["uVP","uCam","uLeucht","uModus","uFein","uNY","uLicht","uAlpha","uTint","uF0","uTile","uGloss","uHatD","uHatN","uDa"]) U[n]=gl.getUniformLocation(prog,n);
+  ["uNorm","uBlend","uHal","uWear","uD0","uD1","uD2","uD3","uN0","uN1","uN2","uN3"].forEach((n,i)=>gl.uniform1i(gl.getUniformLocation(prog,n),i)); }
+
+/* ---------- Texturen ---------- */
+const aniso=gl&&gl.getExtension("EXT_texture_filter_anisotropic");
+const eins=rgba=>{ if(!gl) return null; const t=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,t); gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(rgba)); return t; };
+const flach=eins([128,128,255,255]), weiss=eins([255,255,255,255]);
+let TEX=new Map();   /* Pfad -> {t} ; wird je Modell neu gefüllt */
+function textur(pfad,kachel,ersatz,merk){
+  const key=pfad+(kachel?"#k":""); if (TEX.has(key)) return TEX.get(key);
+  const e={t:ersatz,da:false}; TEX.set(key,e);
+  merk(new Promise(ok=>{ const im=new Image(); im.onload=()=>{ const t=gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D,t);
+      gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE); gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im); gl.generateMipmap(gl.TEXTURE_2D); bedarf=true;
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);
+      if (aniso) gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+      e.t=t; e.da=true; e.eigen=true; ok(); }; im.onerror=()=>{ FEHLT.push(pfad); ok(); }; im.src=DATEN+pfad+STAND; }));
+  return e; }
+
+/* ---------- Katalog ---------- */
+let K=[], KL=new Map(), kat=Q.get("kat")||"Rüstung", gewaehlt=null;
+const KATS=["Rüstung","Waffen","Werkzeug","Anbauteile","Munition","Schiffsmodule","Fahrzeuge"];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function bauKats(){ const z={}; for (const e of K) z[e.kat]=(z[e.kat]||0)+1;
+  $("kats").innerHTML=KATS.filter(k=>z[k]).map(k=>`<button data-k="${k}" class="${k===kat?"an":""}">${k}<small>${z[k].toLocaleString("de-DE")}</small></button>`).join("");
+  for (const b of $("kats").children) b.onclick=()=>{ kat=b.dataset.k; bauKats(); bauArten(); bauListe(); }; }
+function bauArten(){ const z={}; for (const e of K) if (e.kat===kat) z[e.art]=(z[e.art]||0)+1;
+  $("art").innerHTML=`<option value="">Alle Arten</option>`+Object.keys(z).sort((a,b)=>z[b]-z[a]).map(a=>`<option value="${esc(a)}">${esc(a)} (${z[a]})</option>`).join(""); }
+function bauListe(){ const s=$("suche").value.trim().toLowerCase(), art=$("art").value;
+  const tr=K.filter(e=>(s?true:e.kat===kat) && (!art||e.art===art) && (!s||e.name.toLowerCase().includes(s)||e.klasse.toLowerCase().includes(s)||(e.hersteller||"").toLowerCase()===s));
+  $("anz").textContent=tr.length.toLocaleString("de-DE")+" EINTRÄGE"+(tr.length>400?" · DIE ERSTEN 400":"")+(s?" · IN ALLEN KATEGORIEN":"");
+  $("eintraege").innerHTML=tr.slice(0,400).map(e=>`<div class="e${gewaehlt===e.klasse?" an":""}" data-k="${esc(e.klasse)}"><b>${esc(e.name)}</b><span>${esc([s?e.kat:"",e.art,e.groesse?"GR. "+e.groesse:"",e.hersteller||""].filter(Boolean).join(" · ").toUpperCase())}</span></div>`).join("");
+  $("eintraege").scrollTop=0; }
+$("eintraege").onclick=e=>{ const z=e.target.closest(".e"); if (z) waehle(z.dataset.k); };
+$("suche").oninput=bauListe; $("art").onchange=bauListe;
+
+/* ---------- Modell laden ---------- */
+let TEILE=[], FEHLT=[], lauf=0, pal={};
+const lin=c=>Math.pow(c/255,2.2);
+function raeume(){ for (const T of TEILE){ if (T.vao) gl.deleteVertexArray(T.vao); for (const b of T.puffer||[]) gl.deleteBuffer(b); }
+  for (const e of TEX.values()) if (e.eigen) gl.deleteTexture(e.t); TEX=new Map(); TEILE=[]; FEHLT=[]; }
+async function waehle(klasse){
+  const meiner=++lauf; gewaehlt=klasse; for (const z of $("eintraege").children) z.classList.toggle("an",z.dataset.k===klasse);
+  Q.set("klasse",klasse); history.replaceState(null,"","?"+Q.toString());
+  $("fehler").textContent=""; $("leer").style.display="none"; $("lade").style.display="block"; $("ladetext").textContent="HOLE MODELL (beim ersten Mal aus dem Spielarchiv) …"; document.querySelector("#lade i").style.width="0";
+  const hole=async k=>{ const r=await fetch("modell?klasse="+encodeURIComponent(k),{cache:"no-store"}), m=await r.json(); if (m.stand) STAND="?v="+m.stand; if (!r.ok||m.fehler) throw new Error(m.fehler||("Fehler "+r.status)); return m; };
+  const satz=$("satz").checked?satzVon(klasse):[];   /* ganzer Rüstungssatz: die Geschwister-Teile mitladen */
+  let M; try { M=await hole(klasse); const rest=await Promise.all(satz.map(k=>hole(k).catch(()=>null)));
+    M.teile.forEach(t=>{ t.pal=M.eintrag.pal; t.art=M.eintrag.art; t.voll=M.eintrag.name; if (satz.length) t.name=M.eintrag.art; });
+    for (const m of rest) if (m){ m.teile.forEach(t=>{ t.pal=m.eintrag.pal; t.art=m.eintrag.art; t.voll=m.eintrag.name; t.name=m.eintrag.art; }); M.teile.push(...m.teile); M.hinweise.push(...m.hinweise); } }
+  catch(e){ if (meiner===lauf) fehler("Dieses Modell ließ sich nicht laden:\n"+e.message); return; }
+  if (meiner!==lauf) return;
+  raeume(); $("ladetext").textContent="LADE TEXTUREN …";
+  const E=M.eintrag; pal=E.pal||{};
+  const auftraege=[]; let fertig=0; const merk=p=>{ auftraege.push(p); p.then(()=>{ fertig++; if (meiner===lauf) document.querySelector("#lade i").style.width=(100*fertig/auftraege.length)+"%"; }); };
+  for (const t of M.teile){ const T={...t, an:true}; TEILE.push(T);
+    for (const mat of Object.values(T.materialien)) bereite(mat,merk,t.pal||{});
+    merk(fetch(DATEN+t.datei+STAND).then(r=>{ if (!r.ok) throw new Error("Modelldatei nicht lesbar ("+r.status+"). Bitte erneut öffnen."); return r.arrayBuffer(); }).then(buf=>{ if (meiner!==lauf) return; const n=t.punkte, {f,idx}=geoAuspacken(buf,n,t.indizes);
+      bedarf=true; T.vao=gl.createVertexArray(); T.puffer=[]; gl.bindVertexArray(T.vao);
+      const put=(daten,ort,groesse)=>{ const b=gl.createBuffer(); T.puffer.push(b); gl.bindBuffer(gl.ARRAY_BUFFER,b); gl.bufferData(gl.ARRAY_BUFFER,daten,gl.STATIC_DRAW); gl.enableVertexAttribArray(ort); gl.vertexAttribPointer(ort,groesse,gl.FLOAT,false,0,0); };
+      put(f.subarray(0,n*3),0,3); put(f.subarray(n*3,n*6),1,3); put(f.subarray(n*6,n*10),2,4); put(f.subarray(n*10,n*12),3,2);
+      const e=gl.createBuffer(); T.puffer.push(e); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,e); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,idx,gl.STATIC_DRAW); gl.bindVertexArray(null); })); }
+  await Promise.all(auftraege); if (meiner!==lauf) return;
+  let lo=[1e9,1e9,1e9], hi=[-1e9,-1e9,-1e9]; for (const t of M.teile) for (let i=0;i<3;i++){ lo[i]=Math.min(lo[i],t.quader[0][i]); hi[i]=Math.max(hi[i],t.quader[1][i]); }
+  const r=Math.max(0.01,Math.hypot(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])/2);
+  kam.mitte0=[(lo[0]+hi[0])/2,(lo[1]+hi[1])/2,(lo[2]+hi[2])/2]; kam.abstand0=r/Math.sin(16*Math.PI/180)*1.02; kam.r=r; zurueck();
+  bauTafel(M,E,lo,hi); $("lade").style.display="none";
+}
+/* Geometrie: alt 48 Byte je Punkt (12 float) + uint32-Indizes; kompakt „SCK1“ aus dashboard_3d.py (Lage uint16 im Quader,
+   Normale int16, Tangente int8, UV uint16, Indizes uint16/uint32). Ausgepackt wird in das alte Format, der Rest bleibt gleich. */
+function geoAuspacken(buf,n,m){
+  const kopf=new Uint32Array(buf,0,Math.min(5,buf.byteLength>>2));
+  if (kopf[0]!==0x314B4353) return {f:new Float32Array(buf,0,n*12), idx:new Uint32Array(buf,n*48,m)};
+  const ib=kopf[4], g=new Float32Array(buf,20,10), f=new Float32Array(n*12); let o=64; const pad=x=>(x+3)&~3;
+  const p=new Uint16Array(buf,o,n*3); o=pad(o+n*6); const no=new Int16Array(buf,o,n*3); o=pad(o+n*6);
+  const ta=new Int8Array(buf,o,n*4); o=pad(o+n*4); const uv=new Uint16Array(buf,o,n*2); o=pad(o+n*4);
+  for (let i=0;i<n*3;i++){ const k=i%3; f[i]=g[k]+p[i]/65535*(g[3+k]-g[k]); f[n*3+i]=no[i]/32767; }
+  for (let i=0;i<n*4;i++) f[n*6+i]=Math.max(-1,ta[i]/127);
+  for (let i=0;i<n*2;i++){ const k=i%2; f[n*10+i]=g[6+k]+uv[i]/65535*(g[8+k]-g[6+k]); }
+  const idx=ib===2?Uint32Array.from(new Uint16Array(buf,o,m)):new Uint32Array(buf,o,m);
+  return {f,idx};
+}
+const TEILWORT=/_(arms|core|legs|helmet)_/;
+function satzVon(klasse){ const k=klasse.toLowerCase(); if (!TEILWORT.test(k)) return [];
+  return ["helmet","core","arms","legs"].map(w=>k.replace(TEILWORT,"_"+w+"_")).filter(x=>x!==k).map(x=>KL.get(x)).filter(Boolean).map(e=>e.klasse); }
+function bereite(mat,merk,pal){
+  /* alles, was je Material gleich bleibt, einmal ausrechnen: Farben, Glanz, Kachelung und die 12 Texturen */
+  const u={tint:new Float32Array(12), f0:new Float32Array(12), kachel:new Float32Array(4), glanz:new Float32Array(4), hatD:[0,0,0,0], hatN:[0,0,0,0], da:[0,0,0,0], tex:new Array(12).fill(null), alpha:1, leucht:[0,0,0]};
+  const T=(p,ers,k)=>p?textur(p,k,ers,merk):{t:ers};
+  if (mat.art==="schicht"){
+    u.tex[0]=T(mat.ddn,flach); u.tex[1]=T(mat.blend,weiss); u.tex[2]=T(mat.hal,weiss); u.tex[3]={t:weiss};
+    mat.schichten.forEach((L,i)=>{ if (!L) return; u.da[i]=1;
+      const e=pal[["","A","B","C"][L.palette]||""], pf=e?e.farbe.map(lin):[1,1,1];
+      const metall=L.faerbt===2||Math.max(...L.spiegel)>0.2;                        // Metall: die Farbe steckt in der Spiegelung
+      for (let k=0;k<3;k++){ u.tint[i*3+k]=L.farbe[k]*(metall?1:L.tint[k]*pf[k]); u.f0[i*3+k]=L.spiegel[k]*(metall?L.tint[k]*pf[k]:1); }
+      u.kachel[i]=L.kachelung; u.glanz[i]=Math.min(0.97,L.glanz*L.glanzmal*(e?e.glanz/255:1));
+      u.hatD[i]=L.diff?1:0; u.hatN[i]=L.norm?1:0; u.tex[4+i]=T(L.diff,weiss,true); u.tex[8+i]=T(L.norm,flach,true); });
+    if (!mat.blend) u.da[1]=u.da[2]=u.da[3]=0;
+  } else {
+    const glas=mat.art==="glas"; u.da[0]=1; u.kachel[0]=1;
+    u.tex[0]=T(mat.norm,flach); u.tex[1]={t:weiss}; u.tex[2]={t:weiss}; u.tex[3]={t:weiss}; u.tex[4]=T(mat.diff,weiss); u.hatD[0]=mat.diff&&!glas?1:0;
+    const f=mat.farbe||[1,1,1], s=mat.spiegel||[0.04,0.04,0.04];
+    for (let k=0;k<3;k++){ u.tint[k]=glas?f[k]*0.05:f[k]; u.f0[k]=glas?0.06:Math.min(0.9,s[k]); }
+    u.glanz[0]=glas?0.96:Math.min(0.97,mat.glanz==null?0.5:mat.glanz); if (glas) u.alpha=0.16;
+  }
+  for (let i=0;i<12;i++) if (!u.tex[i]) u.tex[i]={t:i>=8?flach:weiss};
+  if (mat.leuchtkraft>0){ const l=mat.leuchten&&Math.max(...mat.leuchten)>0?mat.leuchten:[1,1,1]; u.leucht=l.map(x=>x*Math.min(1,mat.leuchtkraft)*6); }
+  mat._u=u;
+}
+
+/* ---------- Bedienung ---------- */
+const kam={gier:Math.PI+0.6,nick:0.22,abstand:3,mitte:[0,0,0],mitte0:[0,0,0],abstand0:3,r:1};
+function zurueck(){ kam.gier=Math.PI+0.6; kam.nick=0.22; kam.abstand=kam.abstand0; kam.mitte=[...kam.mitte0]; }
+const mass=m=>m>=1?m.toLocaleString("de-DE",{maximumFractionDigits:2})+" m":(m*100).toLocaleString("de-DE",{maximumFractionDigits:1})+" cm";
+function bauTafel(M,E,lo,hi){
+  $("tafel").style.display="block"; $("titel").textContent=E.name; document.title=E.name+" – 3D-Katalog";
+  $("unter").textContent=[E.kat,E.art,E.groesse?"Gr. "+E.groesse:"",E.hersteller||""].filter(Boolean).join(" · ").toUpperCase();
+  $("pal").innerHTML=["A","B","C"].filter(k=>pal[k]).map(k=>`<i title="Farbe ${k} der Variante" style="background:rgb(${pal[k].farbe.join(",")})"></i>`).join("");
+  const P=$("teile"); P.innerHTML=""; TEILE.forEach(t=>{ const l=document.createElement("label"); l.innerHTML=EMB?`<input type="checkbox" checked> <span class="teilart">${esc(t.art||t.name)}</span><span class="teilname">${esc(t.voll||"")}</span>`:`<input type="checkbox" checked> ${esc(t.name)}`; l.firstChild.onchange=e=>{ t.an=e.target.checked; }; P.appendChild(l); });
+  P.previousElementSibling.style.display=P.style.display=TEILE.length>1?"":"none";
+  const dreiecke=M.teile.reduce((s,t)=>s+t.indizes/3,0), punkte=M.teile.reduce((s,t)=>s+t.punkte,0);
+  const arten={}; for (const t of M.teile) for (const m of Object.values(t.materialien)) arten[m.art]=(arten[m.art]||0)+1;
+  const hinweise=[...M.hinweise.map(h=>h.replace(/^Anbauteil an einem Knochen fehlt: (.*)$/,"Angehängtes Teil fehlt: $1")), ...(FEHLT.length?[FEHLT.length+" Texturen fehlen"]:[])];
+  $("info").innerHTML=`${mass(hi[0]-lo[0])} breit · ${mass(hi[1]-lo[1])} hoch · ${mass(hi[2]-lo[2])} lang<br>${punkte.toLocaleString("de-DE")} Punkte · ${Math.round(dreiecke).toLocaleString("de-DE")} Dreiecke<br>`+
+    `Materialien: ${[arten.schicht?arten.schicht+" Schicht":"",arten.einfach?arten.einfach+" einfach":"",arten.glas?arten.glas+" Glas":""].filter(Boolean).join(", ")}<br>Ohne Abnutzung und Aufkleber`+
+    (hinweise.length?`<br><em>${hinweise.map(esc).join("<br>")}</em>`:"")+`<br><span style="color:#56606e">${esc(E.klasse)}</span>`;
+  if (Q.get("drehen")==="0") $("drehen").checked=false;
+  $("satzzeile").style.display=E.kat==="Rüstung"&&satzVon(E.klasse).length?"":"none";
+}
+let zieh=null; const zeiger=new Map();
+const klemm=a=>Math.max(kam.abstand0*0.04,Math.min(kam.abstand0*6,a));
+cv.addEventListener("pointerdown",e=>{ cv.setPointerCapture(e.pointerId); zeiger.set(e.pointerId,[e.clientX,e.clientY]); zieh={x:e.clientX,y:e.clientY,schieb:e.button===2||e.shiftKey}; $("drehen").checked=false; });
+cv.addEventListener("pointerup",e=>{ zeiger.delete(e.pointerId); zieh=null; });
+cv.addEventListener("pointermove",e=>{ if (!zeiger.has(e.pointerId)) return;
+  if (zeiger.size===2){ const [a,b]=[...zeiger.values()], vor=Math.hypot(a[0]-b[0],a[1]-b[1]); zeiger.set(e.pointerId,[e.clientX,e.clientY]); const [c,d]=[...zeiger.values()], nach=Math.hypot(c[0]-d[0],c[1]-d[1]); kam.abstand=klemm(kam.abstand*vor/Math.max(1,nach)); return; }
+  zeiger.set(e.pointerId,[e.clientX,e.clientY]); if (!zieh) return; const dx=e.clientX-zieh.x, dy=e.clientY-zieh.y; zieh.x=e.clientX; zieh.y=e.clientY;
+  if (zieh.schieb){ const k=kam.abstand*0.0012, r=[Math.cos(kam.gier),0,-Math.sin(kam.gier)]; kam.mitte[0]-=r[0]*dx*k; kam.mitte[2]-=r[2]*dx*k; kam.mitte[1]+=dy*k; }
+  else { kam.gier-=dx*0.006; kam.nick=Math.max(-1.45,Math.min(1.45,kam.nick+dy*0.006)); } });
+cv.addEventListener("wheel",e=>{ e.preventDefault(); kam.abstand=klemm(kam.abstand*Math.exp(e.deltaY*0.0012)); },{passive:false});
+cv.addEventListener("contextmenu",e=>e.preventDefault()); cv.addEventListener("dblclick",zurueck);
+
+/* ---------- Zeichnen ---------- */
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2], kreuz=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]], norm3=a=>{ const l=Math.hypot(...a)||1; return [a[0]/l,a[1]/l,a[2]/l]; };
+function mal(a,b){ const o=new Float32Array(16); for (let s=0;s<4;s++) for (let z=0;z<4;z++){ let v=0; for (let k=0;k<4;k++) v+=a[k*4+z]*b[s*4+k]; o[s*4+z]=v; } return o; }
+function matVP(w,h,versatz){
+  const f=1/Math.tan(32*Math.PI/360), nah=Math.max(kam.abstand-kam.r*1.6,kam.r*0.02), fern=kam.abstand+kam.r*4, as=w/h;
+  const P=[f/as,0,0,0, 0,f,0,0, versatz,0,(fern+nah)/(nah-fern),-1, 0,0,2*fern*nah/(nah-fern),0];   /* versatz schiebt das Bild neben die Liste */
+  const cp=Math.cos(kam.nick), auge=[kam.mitte[0]+Math.sin(kam.gier)*cp*kam.abstand, kam.mitte[1]+Math.sin(kam.nick)*kam.abstand, kam.mitte[2]+Math.cos(kam.gier)*cp*kam.abstand];
+  const z=norm3([auge[0]-kam.mitte[0],auge[1]-kam.mitte[1],auge[2]-kam.mitte[2]]), x=norm3(kreuz([0,1,0],z)), y=kreuz(z,x);
+  const V=[x[0],y[0],z[0],0, x[1],y[1],z[1],0, x[2],y[2],z[2],0, -dot(x,auge),-dot(y,auge),-dot(z,auge),1];
+  return {m:mal(P,V), auge};
+}
+function zeichne(durchsichtig){
+  for (const T of TEILE){ if (!T.an||!T.vao) continue; gl.bindVertexArray(T.vao);
+    for (const sn of T.teilnetze){ const mat=T.materialien[sn.material], u=mat&&mat._u; if (!u||(u.alpha<1)!==durchsichtig) continue;
+      for (let i=0;i<12;i++){ gl.activeTexture(gl.TEXTURE0+i); gl.bindTexture(gl.TEXTURE_2D,u.tex[i].t); }
+      gl.uniform3fv(U.uTint,u.tint); gl.uniform3fv(U.uF0,u.f0); gl.uniform1fv(U.uTile,u.kachel); gl.uniform1fv(U.uGloss,u.glanz); gl.uniform4fv(U.uHatD,u.hatD); gl.uniform4fv(U.uHatN,u.hatN); gl.uniform4fv(U.uDa,u.da);
+      gl.uniform3fv(U.uLeucht,u.leucht); gl.uniform1f(U.uAlpha,u.alpha);
+      gl.drawElements(gl.TRIANGLES,sn.anzahl,gl.UNSIGNED_INT,sn.erster*4); } }
+}
+/* Sparsam zeichnen (13.12.2026): nur wenn sich etwas ändert (Eingabe, geladene Teile, Größe). Drehen mit höchstens 30 fps,
+   nach 20 s ohne Eingabe hält es an. Auflösung höchstens 1×. */
+let zuletzt=0, bedarf=true, eingabe=performance.now(); window.__zeichnungen=0;
+function wach(){ bedarf=true; eingabe=performance.now(); }
+for (const ev of ["pointerdown","wheel","input","change","keydown","dblclick"]) addEventListener(ev,wach,{capture:true,passive:true});
+addEventListener("pointermove",e=>{ if (e.buttons) wach(); },{capture:true,passive:true});   /* nur beim Ziehen, nicht beim bloßen Überfahren */
+function bild(t){
+  requestAnimationFrame(bild);
+  const w=Math.round(cv.clientWidth), h=Math.round(cv.clientHeight); if (cv.width!==w||cv.height!==h){ cv.width=w; cv.height=h; bedarf=true; }
+  let dreht=$("drehen").checked;
+  if (dreht&&t-eingabe>20000){ $("drehen").checked=false; dreht=false; }
+  if (!bedarf&&!(dreht&&t-zuletzt>=32)) return;
+  const dt=Math.min(0.1,(t-zuletzt)/1000); zuletzt=t; if (dreht) kam.gier+=dt*0.35; bedarf=false; window.__zeichnungen++;
+  gl.viewport(0,0,w,h); gl.clearColor(0.043,0.055,0.071,1); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
+  if (TEILE.length){ const {m,auge}=matVP(w,h,EMB?0:-(330-250)/cv.clientWidth); gl.useProgram(prog); gl.uniformMatrix4fv(U.uVP,false,m); gl.uniform3fv(U.uCam,auge);
+    gl.uniform1i(U.uModus,EMB?0:+$("ansicht").value); gl.uniform1f(U.uFein,EMB||$("fein").checked?1:0); gl.uniform1f(U.uNY,+(Q.get("ny")||1)); gl.uniform1f(U.uLicht,$("licht").value*Math.PI/180);
+    gl.disable(gl.BLEND); gl.depthMask(true); zeichne(false);
+    if (+$("ansicht").value===0){ gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); zeichne(true); gl.depthMask(true); gl.disable(gl.BLEND); }
+    gl.bindVertexArray(null); }
+}
+async function start(){
+  bauProg();
+  let kr; for (let i=0;;i++){ try { kr=await fetch("katalog.json",{cache:"no-store"}); break; } catch(e){ if (i>=3) throw e; await new Promise(r=>setTimeout(r,700*(i+1))); } }   /* Dashboard lädt beim Öffnen viel parallel: Abbruch einmal wiederholen */
+  if (!kr.ok) throw new Error(kr.status===404?"3D-Modelle sind noch nicht eingerichtet.\nPortable: Einstellungen → Daten & Sprache → 3D-Modelle einrichten.":"Fehler "+kr.status);
+  K=(await kr.json()).filter(e=>e.geo);
+  /* Fahrzeuge stehen vielfach im Spiel (KI-, Missions- und Testfassungen mit gleichem Namen und Aussehen): je Aussehen nur die kürzeste Klasse zeigen */
+  { const best=new Map(); for (const e of K){ if (e.kat!=="Fahrzeuge") continue; const k=e.name+"|"+e.geo.toLowerCase()+"|"+(e.mtl||"").toLowerCase()+"|"+JSON.stringify(e.pal||0), v=best.get(k); if (!v||e.klasse.length<v.klasse.length) best.set(k,e); }
+    const bleibt=new Set(best.values()); K=K.filter(e=>e.kat!=="Fahrzeuge"||bleibt.has(e)); }
+  for (const e of K) KL.set(e.klasse.toLowerCase(),e);
+  if (Q.get("suche")) $("suche").value=Q.get("suche");
+  $("satz").checked=Q.get("satz")==="1"; $("satz").onchange=()=>{ Q.set("satz",$("satz").checked?"1":"0"); if (gewaehlt) waehle(gewaehlt); };
+  const k0=Q.get("klasse"), e0=k0&&K.find(e=>e.klasse.toLowerCase()===k0.toLowerCase()); if (e0) kat=e0.kat;
+  bauKats(); bauArten(); bauListe(); requestAnimationFrame(bild);
+  if (e0){ await waehle(e0.klasse); const z=[...$("eintraege").children].find(z=>z.dataset.k===e0.klasse); if (z) z.scrollIntoView({block:"center"}); }
+}
+/* Zentrale: Stand des letzten Zieh-Laufs und Knopf „Modelle aktualisieren“ */
+const zeit=t=>t?new Date(t*1000).toLocaleString("de-DE",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"";
+async function zentraleStand(){
+  try {
+    const r=await fetch("/api/v1/3d/stand",{cache:"no-store"}); if (!r.ok) return; const s=await r.json(), l=s.lauf||{};
+    let t=s.gezogen+" von "+s.eintraege+" Klassen gezogen";
+    if (l.status==="laeuft") t="PC zieht: "+(l.schritt||"")+(l.gesamt?" "+(l.fertig||0)+"/"+l.gesamt:"");
+    else if (s.auftrag>(l.start||0)) t="Wartet auf den PC …";
+    else if (l.status==="fehler") t="Letzter Lauf mit Fehler: "+(l.meldung||"")+" ("+zeit(l.ende)+")";
+    else if (l.ende) t+=" · Stand "+zeit(l.ende);
+    $("zstand").textContent=t; $("zstand").title=(l.letzte||[]).join("\n");
+    $("zakt").disabled=l.status==="laeuft"||s.auftrag>(l.start||0);
+  } catch(e) {}
+}
+$("zakt").onclick=async()=>{ $("zakt").disabled=true; await fetch("/api/v1/3d/aktualisieren",{method:"POST"}); zentraleStand(); };
+if (!EMB){ zentraleStand(); setInterval(zentraleStand,15000); }
+if (gl) start().catch(e=>{ console.error(e); fehler("Der Katalog ließ sich nicht laden:\n"+e.message); });
+</script>
+</body>
+</html>

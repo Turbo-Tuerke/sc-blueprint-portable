@@ -211,7 +211,7 @@ class Media:
             cached=getattr(self,'_totals',None)
             if cached and cached[0]==self.revision and time.time()-cached[1]<300:return cached[2]
             revision=self.revision
-        files=[p for p in self.root.rglob('*') if p.suffix.lower() in EXTENSIONS and p.is_file() and not p.is_symlink()]
+        files=[p for p in self.root.rglob('*') if p.suffix.lower() in EXTENSIONS and p.is_file() and not p.is_symlink() and p.relative_to(self.root).parts[0]!='3d']   # 3d/ = 3D-Modelle, keine Itembilder
         value=(len(files),sum(p.stat().st_size for p in files))
         with self.lock:self._totals=(revision,time.time(),value)
         return value

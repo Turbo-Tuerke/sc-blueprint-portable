@@ -32,8 +32,10 @@ Projekts.
 | Schrift UnifrakturMaguntia (`dist/assets/fonts/unifrakturmaguntia-*`) | SIL Open Font License 1.1, `LICENSE-unifrakturmaguntia.txt` |
 | Schrift Special Elite (`dist/assets/fonts/special-elite-*`) | Apache License 2.0, `LICENSE-special-elite.txt` |
 
-Python wird nicht mitgeliefert. Die Windows-Einzelversion lädt beim ersten
-Start das offizielle Paket von python.org (Python Software Foundation License).
+Das ZIP der Portable Version bringt im Ordner `Runtime` das eingebettete Python 3.14 von python.org mit
+(Python Software Foundation License, `Runtime/LICENSE.txt`), dazu für die 3D-Modelle
+[numpy](https://numpy.org/) (BSD-3-Clause) und [Pillow](https://python-pillow.github.io/) (MIT-CMU). Deren
+Lizenztexte liegen in `Runtime/Lib/site-packages/*.dist-info`.
 
 ## Daten und Bilder, die erst auf deinem PC geladen werden
 
@@ -45,6 +47,7 @@ die Rechte bleiben bei den jeweiligen Inhabern.
 | Quelle | Wofür | Lizenz / Bedingungen |
 | --- | --- | --- |
 | Star Citizen (eigene Game.log/LogBackups) | Funde, Aufträge, Besitz | Inhalte © Cloud Imperium |
+| Star Citizen (eigene Data.p4k, nur Portable, nur nach Klick auf „3D-Modelle einrichten“) | 3D-Modelle im Bild-Popup: nur Modell-, Material- und Texturdateien, auf deinem PC umgewandelt und nur dort gespeichert (`media/3d`) | Inhalte © Cloud Imperium. Nicht weitergeben. |
 | [SCMDB](https://scmdb.net/) | Itemkatalog, Rezepte, Auftragsdaten, Fundorte der Materialien (`mining_data`) | Spieldaten © Cloud Imperium. Die Aufbereitung ist Werk der SCMDB-Betreiber (deutsches Urheberrecht, ggf. Datenbankschutz nach §§ 87a ff. UrhG). Weitergabe der Daten nur mit deren schriftlicher Zustimmung; Zustimmung für dieses Werkzeug liegt vor (siehe unten). |
 | [StarCitizen-Deutsch-INI](https://github.com/rjcncpt/StarCitizen-Deutsch-INI) | Deutsche Item- und Auftragstexte (`scmdb/lang-de.json`) | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): Quelle nennen, nicht kommerziell, Bearbeitungen unter gleicher Lizenz. SCMDB nennt für ihre deutschen Texte das [Star Citizen Wiki (Deutsch)](https://star-citizen.wiki/) unter [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); das Dashboard lädt die Datei aus dem Deutsch-INI-Repository, daher gilt die strengere Lizenz. |
 | [Star Citizen Wiki API](https://api.star-citizen.wiki/) / [StarCitizen.tools](https://starcitizen.tools/) | Itembeschreibungen, Bilder | Texte CC BY-SA 4.0; CIG-Bilder © Cloud Imperium; Urheber/Lizenz wird je Bild gespeichert und angezeigt |

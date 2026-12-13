@@ -554,7 +554,7 @@ function renderOverview() {
   document.getElementById("quickSync").textContent = elements.syncTimestamp.textContent;
   renderSyncBadge();
   const patch = state.catalog?._meta?.version_patch;
-  elements.footerVersion.textContent = patch ? `DASHBOARD 6.0.24 · CATALOG ${String(patch).toUpperCase()}` : "DASHBOARD 6.0.24";
+  elements.footerVersion.textContent = patch ? `DASHBOARD 6.1.0 · CATALOG ${String(patch).toUpperCase()}` : "DASHBOARD 6.1.0";
   renderActivityChart();
 }
 
@@ -854,7 +854,7 @@ function renderGallery(item, dossier, loading) {
       const source = entry.thumbnail || entry.original;
       const target = entry.original || source;
       return `
-        <a class="gallery-frame" href="${escapeHtml(target)}" target="_blank" rel="noopener noreferrer" title="Bild ${index + 1} in Originalgröße öffnen">
+        <a class="gallery-frame" href="${escapeHtml(target)}" target="_blank" rel="noopener noreferrer" title="Bild ${index + 1} in Originalgröße öffnen" data-quelle="${escapeHtml(entry.source||'')}" data-quelle-url="${escapeHtml(/^https:\/\//.test(entry.sourceUrl||'')?entry.sourceUrl:'')}">
           <img src="${escapeHtml(source)}" alt="${escapeHtml(item.name)} – Ansicht ${index + 1}" ${index === 0 ? 'fetchpriority="high"' : 'loading="lazy"'} />
           <span>${escapeHtml(entry.source)}</span>
         </a>`;
@@ -866,11 +866,11 @@ function renderGallery(item, dossier, loading) {
   }
   elements.detailGallery.classList.remove("is-multiple");
   if(window.ArchiveLayouts?.active){
-    elements.detailGallery.innerHTML=`<div class="gallery-frame gallery-placeholder ${loading?'is-loading':''}">${SCUI.icon(item.mainCategory)}<span>${loading?'BILDQUELLE WIRD GEPRÜFT':'KEIN ITEM-BILD VERFÜGBAR'}</span></div>`;
+    elements.detailGallery.innerHTML=`<div class="gallery-frame gallery-placeholder ${loading?'is-loading':''}" data-item="${escapeHtml(item.name)}">${SCUI.icon(item.mainCategory)}<span>${loading?'BILDQUELLE WIRD GEPRÜFT':'KEIN ITEM-BILD VERFÜGBAR'}</span></div>`;
     return;
   }
   elements.detailGallery.innerHTML = `
-    <div class="gallery-frame gallery-placeholder ${loading ? "is-loading" : ""}">
+    <div class="gallery-frame gallery-placeholder ${loading ? "is-loading" : ""}" data-item="${escapeHtml(item.name)}">
       <img src="/assets/item-placeholder.svg" alt="Abstrakte Item-Vorschau für ${escapeHtml(item.name)}" />
       <span>${loading ? "BILDQUELLE WIRD GEPRÜFT" : "KEIN ITEM-BILD VERFÜGBAR"}</span>
     </div>`;

@@ -46,7 +46,9 @@ const fields=[
  ['deploymentFields','deployment','nasProjectPath','NAS-Projektpfad','text',null,'Wird in die erzeugte Compose-Datei übernommen.'],
 ];
 document.addEventListener('DOMContentLoaded',async()=>{
- try{savedConfig=await SCUI.api('/api/config');draft=structuredClone(savedConfig.settings);if(!draft.deployment.dashboardUrl)draft.deployment.dashboardUrl=location.origin;renderSettings();renderAgent(savedConfig);SCUI.api('/api/sources/catalog').then(renderNasStatus).catch(()=>{});qs('saveSettings').disabled=false;markDirty();}
+ /* 6.1: aktuelle Version oben rechts, z. B. „Portable v6.1.0“ oder „NAS v6.1.0“ (aus /healthz, nie fest im HTML) */
+ fetch('/healthz',{cache:'no-store'}).then(r=>r.json()).then(h=>{if(h&&h.version)qs('appVersion').textContent=(h.mode==='standalone'?'Portable':'NAS')+' v'+h.version;}).catch(()=>{});
+ try{savedConfig=await SCUI.api('/api/config');draft=structuredClone(savedConfig.settings);if(!draft.deployment.dashboardUrl){draft.deployment.dashboardUrl=location.origin;savedConfig.settings.deployment.dashboardUrl=location.origin;}/* 6.1: Vorgabe ist keine ungespeicherte Änderung */renderSettings();renderAgent(savedConfig);SCUI.api('/api/sources/catalog').then(renderNasStatus).catch(()=>{});qs('saveSettings').disabled=false;markDirty();}
  catch(e){displayError(e.message);qs('saveStatus').textContent='Einstellungen nicht erreichbar.';return;}
  qs('settingsForm').onsubmit=saveSettings;
  qs('settingsForm').addEventListener('input',updateField);qs('settingsForm').addEventListener('change',updateField);
