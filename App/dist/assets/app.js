@@ -390,6 +390,7 @@ async function loadDashboard(isRefresh = false, automatic = false) {
       const updated = state.items.find(item => itemKey(item) === itemKey(bp.detailItem));
       if (updated) openDetails(updated.id);
     }
+    window.AllMissionView?.refresh?.();
     if (automatic) showToast("Neue lokale und SCMDB-Daten wurden automatisch eingelesen.");
     else if (isRefresh) showToast("Lokaler Bauplan- und SCMDB-Bestand wurde neu eingelesen.");
   } catch (error) {
