@@ -14,6 +14,9 @@ from .common import atomic_json, now, read_json, UUID
 from .mission_context import build_context, resolve_tokens
 
 SOURCE_SCHEMA = 14   # 11: translatedMissionLinks im _meta, 12: materialLocations (Fundorte aus mining_data), 13: ohne Launcher, 14: englische Vorlagen und Kontext
+# 6.1.3: Stand der Bauregeln. Hochzählen, wenn derselbe Datenstand anders gebaut wird
+# (sonst nimmt refresh() den alten Snapshot unverändert weiter). 2 = PTU→LIVE-Übernahme (6.1.2).
+BUILD_RULES = 2
 KEY_TABLE_PATH = Path(__file__).resolve().parent / 'key_table.json'
 # 6.0.13: Prüfsummen der englischen Texte früherer Builds (keine Texte), für Installationen ohne deren Dateien.
 # Erzeugt von tools/translation-baseline.py.
@@ -133,6 +136,7 @@ def input_fingerprint(crafting, profiles, contracts, language, seed, limit, fixe
     identities=sorted((str(i.get('blueprint',{}).get('entityClass','')).lower(),i.get('ini','')) for i in seed.get('items',[]) if i.get('blueprint',{}).get('entityClass'))
     digest=hashlib.sha256()
     fixed=load_key_table() if fixed is None else fixed
+    digest.update(('rules:'+str(BUILD_RULES)+'\n').encode())
     for value in (SOURCE_SCHEMA,crafting,profiles,contracts,language,identities,limit,sorted(fixed.items())):
         digest.update(json.dumps(value,sort_keys=True,ensure_ascii=False,separators=(',',':')).encode())
         digest.update(b'\n')
@@ -206,6 +210,24 @@ def same_patch(a, b):
     return a!=b and '.' in a and '.' in b and a.rsplit('.',1)[0]==b.rsplit('.',1)[0] and '-' in a.rsplit('.',1)[0]
 
 
+def same_game(a, b):
+    """6.1.2: '5.0.0-ptu.13461600' und '5.0.0-live.13468618': gleiche Spielversion, auch über PTU und LIVE hinweg."""
+    a,b=str(a or ''),str(b or '')
+    return a!=b and '-' in a and '-' in b and a.split('-',1)[0]==b.split('-',1)[0] and bool(re.fullmatch(r'\d+(\.\d+)+',a.split('-',1)[0]))
+
+
+def english_unchanged(language_keys, after):
+    """6.1.2: Schlüssel, deren englischer Text im neuen Build genau dem englischen Ausgangstext der Sprachdatei ('en') entspricht.
+    Nur verwiesene Schlüssel ('@', ohne Text in der SCMDB) gelten wie beim Build-Vergleich als unverändert."""
+    safe=set()
+    for k,texts in after.items():
+        entry=language_keys.get(k)
+        if not isinstance(entry,dict) or not entry.get('tr'):continue
+        real={t for t in texts if t!='@'}
+        if not real or real=={text(entry.get('en'))}:safe.add(k)
+    return safe
+
+
 def build_snapshot(crafting, profiles, contracts, language, seed, limit=12, fixed=None, baseline=None):
     fixed=load_key_table() if fixed is None else fixed
     version=crafting.get('version')
@@ -231,6 +253,19 @@ def build_snapshot(crafting, profiles, contracts, language, seed, limit=12, fixe
             desc_unchanged={u for u,mark in new_desc.items() if mark in known}
             carried={'expected':version,'found':found,'withheld':sum(1 for k in after if k not in safe)}
             language={**language,'keys':{k:v for k,v in language_keys.items() if k in safe}}
+        elif same_game(found,version) and isinstance(language_keys,dict) and any(isinstance(v,dict) and v.get('en') for v in language_keys.values()):
+            # 6.1.2: Übersetzung eines anderen Builds derselben Spielversion (z. B. PTU-Übersetzung für den LIVE-Build),
+            # ohne Vergleichsdateien. Die Sprachdatei nennt zu jedem Schlüssel den englischen Ausgangstext; Deutsch nur,
+            # wo der englische Text im neuen Build genau gleich ist.
+            after=key_texts(profiles,key_texts(contracts))
+            safe=english_unchanged(language_keys,after)
+            withheld=sum(1 for k in after if k in language_keys and k not in safe)
+            if any(k in safe for k in after if after[k]!={'@'}):
+                carried={'expected':version,'found':found,'withheld':withheld}
+                language={**language,'keys':{k:v for k,v in language_keys.items() if k in safe}}
+            else:
+                pending={'expected':version,'found':found}
+                language=None
         else:
             pending={'expected':version,'found':found}
             language=None
