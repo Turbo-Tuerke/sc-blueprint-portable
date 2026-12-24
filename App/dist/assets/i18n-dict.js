@@ -495,3 +495,57 @@
     [/^Data\.p4k nicht gefunden: (.+)\. Bitte den Spielordner unter „Dieser PC & Pfade“ prüfen\.$/, 'Data.p4k not found: $1. Please check the game folder under “This PC & paths”.']
   ]);
 })();
+
+/* 24.12.2026: Reste in Auftragsdetails, Dossier und Hinweisfenstern */
+(function () {
+  'use strict';
+  var D = window.SCBP_I18N = window.SCBP_I18N || {};
+  var add = function (o) { for (var k in o) D[k] = o[k]; };
+  add({
+    // Auftragsdetails und Auftragskarten
+    'ALLE AUFTRÄGE · AUFTRAGSDETAILS': 'ALL MISSIONS · MISSION DETAILS', 'Auftragsdetails schließen': 'Close mission details',
+    'Auftrag im Überblick': 'Mission overview', 'Auftragsbeschreibung': 'Mission description', 'AUFTRAGSBESCHREIBUNG': 'MISSION DESCRIPTION',
+    'Voraussetzungen': 'Requirements', 'Voraussetzungen & Chancen': 'Requirements & chances', 'In SCMDB öffnen ↗': 'Open in SCMDB ↗',
+    'Unbekannt': 'Unknown', 'Unbekannter Auftraggeber': 'Unknown contractor', 'System offen': 'System not specified',
+    'Aktiv': 'Active', 'Event / inaktiv': 'Event / inactive', 'Event / inaktiv · Legal': 'Event / inactive · Legal', 'Event / inaktiv · Illegal': 'Event / inactive · Illegal', 'EVENT / INAKTIV': 'EVENT / INACTIVE',
+    'BELOHNUNG': 'REWARD', 'Item-Chance · Basis': 'Item chance · base', 'Ausrüstung': 'Equipment',
+    'Keine Beschreibung hinterlegt.': 'No description available.', 'Für diesen Auftrag ist keine Beschreibung hinterlegt.': 'No description available for this mission.',
+    'DEUTSCH': 'GERMAN', 'BESCHREIBUNG DE': 'DESCRIPTION DE', 'TEILWEISE DE': 'PARTLY DE',
+    'Deutsche Übersetzung': 'German translation', 'Originalbeschreibung': 'Original description',
+    'Fracht ohne eindeutigen Ressourcennamen': 'Cargo without a clear resource name',
+    // Hinweisfenster zu Orten und Platzhaltern
+    'Mögliche Einsatz- / Abholorte': 'Possible mission / pickup locations', 'Mögliche Ziel- / Lieferorte': 'Possible destinations / delivery locations',
+    'Katalogmöglichkeiten, kein bestätigter Ort deines aktuellen Auftrags.': 'Possible locations from the catalog, not a confirmed location of your current mission.',
+    'Zugeordnete Routengruppen aus der Quelle': 'Route groups listed in the source', 'Abholung': 'Pickup',
+    'Keine eindeutig zugeordneten Orte in dieser Katalogquelle vorhanden.': 'This catalog source has no clearly matched locations.',
+    'Zusatzinformation': 'Additional info', 'Ziel': 'Target', 'Einsatzort': 'Mission location',
+    'Für diesen Platzhalter liegt keine eindeutige Ersetzung vor.': 'There is no clear value for this placeholder.',
+    'Angabe aus der zugeordneten Auftragsvorlage.': 'Taken from the matching mission template.',
+    'Angabe zum konkreten Logauftrag; fehlende Werte werden nicht aus Katalogmöglichkeiten ergänzt.': 'Taken from the actual mission in your log; missing values are not filled in from the catalog.',
+    'Zum Öffnen anklicken oder Enter drücken.': 'Click or press Enter to open.',
+    // Dossier und Sammlung
+    'AUTO-SYNC AKTIV': 'AUTO SYNC ACTIVE', 'Kein Erwerbszeitpunkt': 'No acquisition time', 'Bild & Beschreibung ↗': 'Image & description ↗',
+    'Typ filtern': 'Filter by type', 'Quellen werden ergänzt …': 'Adding sources …', 'SCMDB-Missionen prüfen ↗': 'Check SCMDB missions ↗',
+    'Keine aktive Auftragsquelle im aktuellen Datensatz.': 'No active mission source in the current data.',
+    'Im aktuellen SCMDB-Stand ist kein Auftrag hinterlegt, der diesen Bauplan als Belohnung ausgibt. Das Item kann aus einem früheren Event oder einer anderen Quelle stammen.':
+      'The current SCMDB data lists no mission that rewards this blueprint. The item may come from an earlier event or another source.',
+    'Mit Zustimmung des Betreibers; Spielinhalt © Cloud Imperium': 'With the operator\'s permission; game content © Cloud Imperium',
+    'Cornerstone: Bild derzeit nicht abrufbar.': 'Cornerstone: image currently unavailable.',
+    // OBS
+    'Neuer Bauplan erhalten': 'New blueprint collected',
+    '„Quelle deaktivieren, wenn nicht sichtbar“ ausschalten. Für Englisch': 'Turn off “Shutdown source when not visible”. For English, append',
+    'anhängen.': 'to the address.'
+  });
+  window.SCBP_I18N_RULES = (window.SCBP_I18N_RULES || []).concat([
+    [/^Aktiv · (Legal|Illegal)$/, 'Active · $1'],
+    [/^· (\S+) SCU \(Mindestmenge\) · max\. Containergröße: (.+) SCU$/, '· $1 SCU (minimum) · max. container size: $2 SCU'],
+    [/^Routengruppe (\d+)$/, 'Route group $1'],
+    [/^Bauplan-Pool (\d+)$/, 'Blueprint pool $1'],
+    [/Ohne Rangvorgabe/g, 'No rank requirement', true],
+    [/Unbekannte Fraktion/g, 'Unknown faction', true],
+    // Einstellungen: Meldung des Servers zum gespeicherten Katalog
+    [/Katalog (\S+) aktiv\. /g, 'Catalog $1 active. ', true],
+    [/Deutsche Texte aus Build (\S+) übernommen, soweit unverändert \((\d+) neue oder geänderte Texte noch auf Englisch\)\./g, 'German texts taken from build $1 where unchanged ($2 new or changed texts still in English).', true],
+    [/Neue Prüfung alle (\d+) Minuten\./g, 'Checked again every $1 minutes.', true]
+  ]);
+})();

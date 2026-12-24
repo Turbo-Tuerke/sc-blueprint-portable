@@ -555,7 +555,7 @@ function renderOverview() {
   document.getElementById("quickSync").textContent = elements.syncTimestamp.textContent;
   renderSyncBadge();
   const patch = state.catalog?._meta?.version_patch;
-  elements.footerVersion.textContent = patch ? `DASHBOARD 6.1.4 · CATALOG ${String(patch).toUpperCase()}` : "DASHBOARD 6.1.4";
+  elements.footerVersion.textContent = patch ? `DASHBOARD 6.1.5 · CATALOG ${String(patch).toUpperCase()}` : "DASHBOARD 6.1.5";
   renderActivityChart();
 }
 
@@ -841,7 +841,8 @@ function sanitizeWikiDossier(data) {
   if(!data)return {images:[]};
   const de=cleanDescription(data.description?.de_DE||''),en=cleanDescription(data.description?.en_EN||'');
   const local=url=>typeof url==='string'&&url.startsWith('/media/')&&!url.includes('..')?url:'';
-  return {description:de||en,language:de?'de_DE':en?'en_EN':null,
+  const preferEn=window.SCBP_LANG==='en'&&en;   // englische Ansicht: englischer Wiki-Text, sonst der deutsche
+  return {description:preferEn||de||en,language:preferEn?'en_EN':de?'de_DE':en?'en_EN':null,
     images:(data.images||[]).map(e=>({thumbnail:local(e.thumbnail_url),original:local(e.original_url),source:e.source,credit:e.credit,sourceUrl:e.sourceUrl})).filter(e=>e.thumbnail).slice(0,bp.config?.settings.sources.maxImages??3),
     webUrl:safeExternalUrl(data.web_url,new Set(['api.star-citizen.wiki'])),sources:data.sources||{},notes:data.notes||[],folder:data.imageFolder,wikiPage:data.wikiPage,identity:data.identity};
 }
