@@ -15,8 +15,8 @@ from .mission_context import build_context, resolve_tokens
 
 SOURCE_SCHEMA = 14   # 11: translatedMissionLinks im _meta, 12: materialLocations (Fundorte aus mining_data), 13: ohne Launcher, 14: englische Vorlagen und Kontext
 # 6.1.3: Stand der Bauregeln. Hochzählen, wenn derselbe Datenstand anders gebaut wird
-# (sonst nimmt refresh() den alten Snapshot unverändert weiter). 2 = PTU→LIVE-Übernahme (6.1.2).
-BUILD_RULES = 2
+# (sonst nimmt refresh() den alten Snapshot unverändert weiter). 2 = PTU→LIVE-Übernahme (6.1.2), 3 = Textfassungen und Auftragsarten (6.1.4).
+BUILD_RULES = 3
 KEY_TABLE_PATH = Path(__file__).resolve().parent / 'key_table.json'
 # 6.0.13: Prüfsummen der englischen Texte früherer Builds (keine Texte), für Installationen ohne deren Dateien.
 # Erzeugt von tools/translation-baseline.py.
@@ -228,6 +228,63 @@ def english_unchanged(language_keys, after):
     return safe
 
 
+PLACE_LIST=re.compile(r'(?:\s*- [^\n\[\]]*\[(?:LOCATION|DESTINATION) ?\d*\])+')
+AMOUNT=re.compile(r'\b\d+ (SCU|MG Scrip)\b')
+
+
+def same_wording(a, b, item=False):
+    """Zwei englische Fassungen desselben Textes: gleich bis auf Mengen (SCU, MG Scrip), die Länge der Ortsliste und,
+    mit item=True, einzelne Warennamen. Nur diese Angaben füllt das Dashboard je Auftrag aus Platzhaltern."""
+    words=lambda t:PLACE_LIST.sub(' - [ORTE]',AMOUNT.sub(r'# \1',t)).split()
+    a,b=words(a),words(b)
+    if a==b:return True
+    if not item or len(a)!=len(b):return False
+    pairs={(x,y) for x,y in zip(a,b) if x!=y}
+    return len(pairs)==1 and all(re.fullmatch(r'[A-Z][a-z]+|\[ITEM\]',w) for w in next(iter(pairs)))
+
+
+def carried_variants(language_keys, after):
+    """Beschreibungen, die SCMDB in mehreren Fassungen führt: Deutsch gilt für alle, wenn sie sich nur in Angaben
+    unterscheiden, für die der deutsche Text Platzhalter hat. Feste Mengen im deutschen Text schließen das aus."""
+    safe=set()
+    for k,texts in after.items():
+        entry=language_keys.get(k)
+        if not isinstance(entry,dict) or not entry.get('tr') or not entry.get('en'):continue
+        en,tr=text(entry['en']),text(entry['tr'])
+        real={t for t in texts if t!='@'}
+        if len(real)<2 or tr==en or AMOUNT.search(tr):continue
+        if any(AMOUNT.search(t) for t in real) and not re.search(r'\[(MAX_SCU|SCRIPAMOUNT)\]',tr):continue
+        if any(PLACE_LIST.search(t) for t in real) and not re.search(r'\[(SINGLETOMULTI|MULTITOSINGLE)TOKEN\]',tr):continue
+        if all(same_wording(en,t,'[ITEM]' in tr) for t in real):safe.add(k)
+    return safe
+
+
+def contract_keys(contracts, field):
+    return {str(c[n]).lstrip('@') for c in (contracts.get('contracts') or [])+(contracts.get('legacyContracts') or []) if isinstance(c,dict)
+            for n in (field+'LocKey',field+'Key') if c.get(n)}
+
+
+def mission_type_fixes(language_keys, after, contracts):
+    """Auftragsarten: Die Sprachdatei führt hier auch als englischen Ausgangstext schon den deutschen ('SÖLDNER').
+    Der Vergleich kann nie passen; maßgeblich ist dann der englische Text der SCMDB."""
+    fixed={}
+    for k in contract_keys(contracts,'missionType'):
+        entry=language_keys.get(k);real={t for t in after.get(k,()) if t!='@'}
+        if not isinstance(entry,dict) or not entry.get('tr') or len(real)!=1:continue
+        if text(entry.get('en'))==text(entry['tr']) and text(entry['tr']) not in real:fixed[k]={**entry,'en':next(iter(real))}
+    return fixed
+
+
+def mission_type_names(contracts, keys):
+    """Englische Auftragsart -> deutsche, soweit eindeutig. Viele Aufträge nennen die Art ohne Sprachschlüssel;
+    ohne diese Zuordnung stünde dieselbe Art zweimal im Filter ('Hauling' und 'Transport')."""
+    names={}
+    for c in contracts['contracts']+contracts.get('legacyContracts',[]):
+        value,original,_,changed=translate(c,'missionType',keys)
+        if changed:names.setdefault(original,set()).add(value)
+    return {k:next(iter(v)) for k,v in names.items() if len(v)==1}
+
+
 def build_snapshot(crafting, profiles, contracts, language, seed, limit=12, fixed=None, baseline=None):
     fixed=load_key_table() if fixed is None else fixed
     version=crafting.get('version')
@@ -251,15 +308,19 @@ def build_snapshot(crafting, profiles, contracts, language, seed, limit=12, fixe
             after,new_desc=text_marks(contracts,profiles)
             safe={k for k,mark in after.items() if mark in known}
             desc_unchanged={u for u,mark in new_desc.items() if mark in known}
-            carried={'expected':version,'found':found,'withheld':sum(1 for k in after if k not in safe)}
+            titles=contract_keys(contracts,'title')   # 6.1.4: Titel bleiben bewusst englisch und zählen nicht mit
+            carried={'expected':version,'found':found,'withheld':sum(1 for k in after if k not in safe and k not in titles)}
             language={**language,'keys':{k:v for k,v in language_keys.items() if k in safe}}
         elif same_game(found,version) and isinstance(language_keys,dict) and any(isinstance(v,dict) and v.get('en') for v in language_keys.values()):
             # 6.1.2: Übersetzung eines anderen Builds derselben Spielversion (z. B. PTU-Übersetzung für den LIVE-Build),
             # ohne Vergleichsdateien. Die Sprachdatei nennt zu jedem Schlüssel den englischen Ausgangstext; Deutsch nur,
             # wo der englische Text im neuen Build genau gleich ist.
             after=key_texts(profiles,key_texts(contracts))
-            safe=english_unchanged(language_keys,after)
-            withheld=sum(1 for k in after if k in language_keys and k not in safe)
+            fixes=mission_type_fixes(language_keys,after,contracts)
+            language_keys={**language_keys,**fixes}
+            safe=english_unchanged(language_keys,after)|carried_variants(language_keys,after)
+            titles=contract_keys(contracts,'title')   # 6.1.4: Titel bleiben bewusst englisch und zählen nicht mit
+            withheld=sum(1 for k in after if k in language_keys and k not in safe and k not in titles)
             if any(k in safe for k in after if after[k]!={'@'}):
                 carried={'expected':version,'found':found,'withheld':withheld}
                 language={**language,'keys':{k:v for k,v in language_keys.items() if k in safe}}
@@ -291,6 +352,7 @@ def build_snapshot(crafting, profiles, contracts, language, seed, limit=12, fixe
             guid=entry.get('blueprintRecord')
             if guid:eligible.add(guid);pool_links.setdefault(guid,set()).add(ident)
     missions=[];links={}
+    type_names=mission_type_names(contracts,keys)
     for c in contracts['contracts']+contracts.get('legacyContracts',[]):
         pools=[]
         for reward in c.get('blueprintRewards') or []:
@@ -303,6 +365,9 @@ def build_snapshot(crafting, profiles, contracts, language, seed, limit=12, fixe
         translated=[];translation={'source':'StarCitizen-Deutsch-INI'};english={}
         for source,target in [('title','title'),('description','description'),('contractorName','contractor'),('missionType','missionType')]:
             value,original,key,changed=translate(c,source,keys,debug if source=='title' else '')
+            if source=='missionType' and not changed and original in type_names:value,changed=type_names[original],True
+            # 6.1.4: Grußformel ohne Wert nicht als leeren Platzhalter zeigen (im englischen Text steht sie dort auch nicht).
+            if changed and '[SIGN_OFF]' in value and '[SIGN_OFF]' not in original and 'Contractor|SignOff' not in (c.get('tokenSubstitutions') or {}):value=value.replace('[SIGN_OFF]','').strip()
             m[target]=value;m[target+'Original']=original if changed else None;translation[target+'Key']=key
             english[target]=original
             if changed:translated.append(target)
@@ -315,6 +380,9 @@ def build_snapshot(crafting, profiles, contracts, language, seed, limit=12, fixe
         # Englische Fassung für die Sprachumschaltung (der Server legt sie bei ?lang=en / Cookie darüber)
         if translated:
             context_en=build_context(c,contracts,{},text)
+            # 6.1.4: Warennamen sind auch in der Sprachdatei englisch; ohne sie stünde in der englischen Ansicht '[ITEM]'.
+            goods=keys.get(str((c.get('tokenSubstitutions') or {}).get('Item') or '').lstrip('@')) or {}
+            if goods.get('en') and 'ITEM' not in context_en['tokens']:context_en['tokens']['ITEM']=text(goods['en'])
             # 6.0.1: auch Vorlagen (mit [TOKEN]) und Kontext englisch, sonst zeigt das Dossier deutschen Text
             english['titleTemplate']=english['title'];english['descriptionTemplate']=english['description']
             english['title']=resolve_tokens(english['title'],context_en);english['description']=resolve_tokens(english['description'],context_en)
