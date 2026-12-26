@@ -29,7 +29,7 @@ import einstellungen  # noqa: E402  (tools/ muss im Suchpfad stehen – sc3d.py 
 
 DATEN = einstellungen.AUSGABE / "daten"
 KANTE = einstellungen.KANTE
-MESH, NODES, BONES, MTLNAME = 0xB8757777, 0x70697FDA, 0xC201973C, 0x83353333
+MESH, NODES, BONES, MTLNAME, KNOCHEN = 0xB8757777, 0x70697FDA, 0xC201973C, 0x83353333, 0xC2011111
 S_IDX, S_VERT_F, S_VERT_Q, S_QTAN = 0xEECDC168, 0x91329AE9, 0xB3A70D5E, 0xB95E9A1B
 WEG = re.compile(r"(^|_)dmg(_|$)|debris|damage|proxy|_phys|collision|shadow|(^|_)lod\d", re.I)
 KOLLISION = re.compile(r"_?collision", re.I)
@@ -113,9 +113,9 @@ def tangenten_berechnen(P, N, UV, I):
     return np.concatenate([T, hand[:, None]], 1).astype(np.float32)
 
 
-def lies_netz(netz, grund=None):
+def lies_netz(netz, grund=None, nur_teile=False):
     """netz = Bytes der …m-Datei, grund = Bytes der Datei ohne m (Knoten, Namen) oder None
-    -> Orte, Normalen, Tangenten(+Händigkeit), UV, Indizes, Teilnetze [(material, erster, anzahl)]"""
+    -> Orte, Normalen, Tangenten(+Händigkeit), UV, Indizes, Teilnetze [(material, erster, anzahl)]; mit nur_teile nur die Teilnetze"""
     ch = abschnitte(netz)
     if MESH not in ch:
         raise ValueError("kein Netz in der Datei")
@@ -189,6 +189,8 @@ def lies_netz(netz, grund=None):
         alle.append(ii)
     if not alle:
         raise ValueError("keine sichtbaren Teilnetze")
+    if nur_teile:
+        return teile
     I = np.concatenate(alle).astype(np.uint32)
     N = T = None
     if qt is not None and not gestaucht:
@@ -231,20 +233,76 @@ def ersetze(tmp, ziel):
                 pass
 
 
+def knochen(d, name):
+    """Lage eines Knochens aus einer .skin oder .chr -> (Drehung 3×3 als 9 Zahlen, Ort)"""
+    ch = abschnitte(d)
+    if KNOCHEN not in ch:
+        return None
+    o = ch[KNOCHEN]
+    n = struct.unpack_from("<I", d, o)[0]
+    namen = d[o + 4 + n * 68:o + 4 + n * 68 + n * 80].split(b"\0")[:n]
+    if name.encode() not in [x.lower() for x in namen]:
+        return None
+    i = [x.lower() for x in namen].index(name.encode())
+    x, y, z, w, tx, ty, tz = struct.unpack_from("<7f", d, o + 4 + i * 68 + 40)
+    return [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w), 2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w), 2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)], [tx, ty, tz]
+
+
+def knoten(d, name):
+    """Lage eines Knotens aus einer .cga -> wie knochen()"""
+    ch = abschnitte(d)
+    if NODES not in ch or BONES not in ch:
+        return None
+    h = struct.unpack_from("<8I", d, ch[NODES])
+    rec = np.frombuffer(d, dtype=KNOTEN, count=h[1], offset=ch[NODES] + 32)
+    nb, sts = struct.unpack_from("<II", d, ch[BONES])
+    so = ch[BONES] + 48 + nb * 16
+    namen = [x.decode("latin1").lower() for x in d[so:so + sts].split(b"\0")[:nb]]
+    for r in rec:
+        if int(r["a"]) < len(namen) and namen[int(r["a"])] == name:
+            return r["m1"][:, :3].reshape(-1).tolist(), r["m1"][:, 3].tolist()
+    return None
+
+
+def drehung(w, x, y, z):
+    return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+                     [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+
+
+def anbaulage(at, knochenlage):
+    """Lage eines Anbauteils (.cdf, CA_BONE) im Modell -> (Drehung 3×3, Ort) oder None, wenn der Knochen fehlt.
+    Rotation/Position gelten im Modell, RelRotation/RelPosition am Knochen. Drehungen stehen als w,x,y,z."""
+    def zahlen(k, ersatz):
+        return [float(v) for v in (at.get(k) or ersatz).split(",")]
+    if at.get("Position") or at.get("Rotation"):
+        return drehung(*zahlen("Rotation", "1,0,0,0")), np.array(zahlen("Position", "0,0,0"))
+    if knochenlage is None:
+        return None
+    R, t = np.array(knochenlage[0], float).reshape(3, 3), np.array(knochenlage[1], float)
+    return R @ drehung(*zahlen("RelRotation", "1,0,0,0")), R @ np.array(zahlen("RelPosition", "0,0,0")) + t
+
+
 def zu_ansicht(v):
     """Spiel: Z oben, Y nach vorn -> Betrachter: Y oben"""
     return np.stack([v[:, 0], v[:, 2], -v[:, 1]], 1)
 
 
+def stamm(mtl):
+    """Materialpfad vergleichbar machen: klein, / statt \\, ohne Endung"""
+    m = norm(mtl) if mtl else ""
+    return m[:-4] if m.endswith(".mtl") else m
+
+
 class Ausgabe:
     """hält das Archiv offen und merkt sich, was schon ausgegeben ist"""
+    leicht = False                                       # True: nur beschreiben, nichts ablegen (modenschau_lokal.py)
 
     def __init__(self, archiv=None, kante=KANTE, neu=False):
         self.a = archiv or Archiv()
         self.kante, self.neu = kante, neu
         for u in ("modell", "geo", "tex"):
             (DATEN / u).mkdir(parents=True, exist_ok=True)
-        self._schichten = {}
+        self._schichten, self._mittel = {}, {}
 
     # ---------- Texturen ----------
     def textur(self, pfad, art="farbe", alpha_datei=False, mit_alpha=False):
@@ -271,6 +329,15 @@ class Ausgabe:
         ersetze(tmp, ziel)
         return "tex/" + name
 
+    def glanz(self, pfad):
+        """mittlerer Glanz (0–1) aus dem zweiten Bild einer _ddna-Textur; ohne dieses Bild 1"""
+        if not pfad:
+            return 1.0
+        if pfad not in self._mittel:
+            im = self.a.bild(pfad, 64, alpha_datei=True)
+            self._mittel[pfad] = float(np.asarray(im.convert("L")).mean()) / 255 if im is not None else 1.0
+        return self._mittel[pfad]
+
     # ---------- Materialien ----------
     def schicht(self, pfad):
         key = norm(pfad)
@@ -283,23 +350,24 @@ class Ausgabe:
         m = cryxml.lies(d)
         pp = next(iter(m.finde("PublicParams")), None)
         tx = {t.get("Map"): t.get("File") for t in m.finde("Texture")}
-        s = {"farbe": f3(m.get("Diffuse")), "spiegel": f3(m.get("Specular"), (0.04, 0.04, 0.04)), "glanz": float(m.get("Shininess") or 255) / 255.0,
+        s = {"farbe": f3(m.get("Diffuse")), "spiegel": f3(m.get("Specular"), (0.04, 0.04, 0.04)), "glanz": round(float(m.get("Shininess") or 255) / 255.0 * self.glanz(tx.get("TexSlot2")), 4),
              "kachel": float(pp.get("LayerTiling", "1") or 1) if pp else 1.0, "faerbt": int(float(pp.get("TintMode", "1") or 1)) if pp else 1,
              "diff": self.textur(tx.get("TexSlot1")), "norm": self.textur(tx.get("TexSlot2"), "normal")}
         self._schichten[key] = s
         return s
 
     def material(self, sm):
-        """Teilmaterial aus der .mtl -> Beschreibung für den Betrachter (oder None = nicht zeichnen)"""
+        """Teilmaterial aus der .mtl -> Beschreibung für den Betrachter (oder None = nicht zeichnen).
+        UIPlane ist die leere Fläche, auf die das Spiel ein Hologramm zeichnet."""
         sh = sm.get("Shader")
         maske = sm.get("StringGenMask")
         tx = {t.get("Map"): t.get("File") for t in sm.finde("Texture")}
         grund = {"name": sm.get("Name"), "shader": sh, "leuchten": f3(sm.get("Emissive"), (0, 0, 0)), "leuchtkraft": float(sm.get("Glow") or 0), "deckkraft": float(sm.get("Opacity") or 1)}
-        if sh in ("NoDraw", "MeshDecal", "") or "%DECAL" in maske and sh == "Illum":
+        if sh in ("NoDraw", "MeshDecal", "UIPlane", "") or "%DECAL" in maske and sh == "Illum":
             return None
         if sh in ("GlassPBR", "ScopePBR", "Glass"):
             return {**grund, "art": "glas", "farbe": f3(sm.get("Diffuse")), "norm": self.textur(tx.get("TexSlot2") or tx.get("TexSlot3"), "normal")}
-        if sh in ("DisplayScreen", "Monitor", "UIPlane", "UIMesh"):
+        if sh in ("DisplayScreen", "Monitor", "UIMesh"):
             return {**grund, "art": "einfach", "farbe": [0.01, 0.012, 0.016], "spiegel": [0.04, 0.04, 0.04], "glanz": 0.85, "diff": None, "norm": None, "leuchten": [0.02, 0.05, 0.08], "leuchtkraft": 1}
         lay = [l for l in sm.finde("Layer")]
         if sh.startswith("LayerBlend") or (lay and sh in ("HardSurface", "Layer")):
@@ -321,7 +389,7 @@ class Ausgabe:
                     "blend": self.textur(tx.get("TexSlot12"), "maske") if "BLEND_MAP" in maske else None, "hal": self.textur(tx.get("TexSlot13")), "wear": None}
         # Illum, HardSurface ohne Schichten und alles andere: eine Farb- und eine Normalentextur
         spec = f3(sm.get("Specular"), (0.04, 0.04, 0.04))
-        return {**grund, "art": "einfach", "farbe": f3(sm.get("Diffuse")), "spiegel": spec, "glanz": float(sm.get("Shininess") or 128) / 255.0,
+        return {**grund, "art": "einfach", "farbe": f3(sm.get("Diffuse")), "spiegel": spec, "glanz": round(float(sm.get("Shininess") or 128) / 255.0 * self.glanz(tx.get("TexSlot2")), 4),
                 "diff": self.textur(tx.get("TexSlot1")), "norm": self.textur(tx.get("TexSlot2") or tx.get("TexSlot3"), "normal")}
 
     def materialdatei(self, pfad):
@@ -349,8 +417,8 @@ class Ausgabe:
         return None
 
     # ---------- Geometrie ----------
-    def teil(self, geo_pfad, mtl=None, name=""):
-        """eine Geometriedatei (.skin/.cga/.cgf) -> Teil-Beschreibung oder None"""
+    def teil(self, geo_pfad, mtl=None, name="", lage=None):
+        """eine Geometriedatei (.skin/.cga/.cgf) -> Teil-Beschreibung oder None; lage = (Drehung, Ort) für Teile an Knochen"""
         g = norm(geo_pfad)
         grund, netz = self.a.lies(g), self.a.lies(g + "m")
         if netz is None:
@@ -358,16 +426,34 @@ class Ausgabe:
         if netz is None:
             return None
         P, N, T, UV, I, teile = lies_netz(netz, grund)
+        anhang = ""
+        if lage is not None and not (np.allclose(lage[0], np.eye(3), atol=1e-4) and np.allclose(lage[1], 0, atol=1e-5)):
+            R, ort = (np.asarray(x, np.float32) for x in lage)
+            P, N, T = P @ R.T + ort, N @ R.T, np.concatenate([T[:, :3] @ R.T, T[:, 3:]], 1)
+            anhang = "_" + hashlib.sha1((np.round(np.append(R, ort), 4) + 0.0).tobytes()).hexdigest()[:8]   # je Lage eine eigene Datei
         P, N = zu_ansicht(P), zu_ansicht(N)
         T = np.concatenate([zu_ansicht(T[:, :3]), T[:, 3:]], 1)
-        bn = dateiname(g, ".bin")
+        bn = dateiname(g, anhang + ".bin")
         ziel = DATEN / "geo" / bn
         if not ziel.exists() or self.neu:
             tmp = ziel.with_name(f"{bn}.{os.getpid()}.tmp")
             tmp.write_bytes(b"".join(x.astype("<f4").tobytes() for x in (P, N, T, UV)) + I.astype("<u4").tobytes())
+            self.verpacke(tmp, len(P), len(I))
             ersetze(tmp, ziel)
+        benutzt = np.unique(I)
+        return {"name": name or pathlib.PurePosixPath(g).stem, "datei": "geo/" + bn, "punkte": int(len(P)), "indizes": int(len(I)), **self.materialien(g, grund, netz, mtl, teile),
+                "quader": [P[benutzt].min(0).round(4).tolist(), P[benutzt].max(0).round(4).tolist()]}
+
+    def verpacke(self, datei, punkte, indizes):
+        """Haken: die fertige Rohgeometrie vor dem Ablegen umwandeln (Modenschau: SCK1)"""
+
+    def materialien(self, g, grund, netz, mtl, teile):
+        """Materialdatei suchen und die Teilnetze ihren Materialien zuordnen"""
         mp = self.finde_material(g, grund if grund is not None else netz, mtl)
         subs = self.materialdatei(mp) or []
+        if mtl and subs and max((x[0] for x in teile), default=0) >= len(subs):   # Farbvarianten lassen manchmal die letzten Untermaterialien weg
+            eigen = self.materialdatei(self.finde_material(g, grund if grund is not None else netz, None)) or []
+            subs = list(subs) + list(eigen[len(subs):])
         mats = {}
         for mi, _e, _n in teile:
             if mi not in mats:
@@ -375,11 +461,9 @@ class Ausgabe:
                     mats[mi] = self.material(subs[mi]) if mi < len(subs) else {"name": "?", "art": "einfach", "farbe": [0.5, 0.5, 0.5], "spiegel": [0.04] * 3, "glanz": 0.4, "diff": None, "norm": None, "leuchten": [0, 0, 0], "leuchtkraft": 0, "deckkraft": 1}
                 except Exception as ex:  # ein kaputtes Material soll nicht das ganze Modell verhindern
                     mats[mi] = {"name": "?", "art": "einfach", "farbe": [0.5, 0.5, 0.5], "spiegel": [0.04] * 3, "glanz": 0.4, "diff": None, "norm": None, "leuchten": [0, 0, 0], "leuchtkraft": 0, "deckkraft": 1, "fehler": str(ex)[:120]}
-        benutzt = np.unique(I)
-        return {"name": name or pathlib.PurePosixPath(g).stem, "datei": "geo/" + bn, "punkte": int(len(P)), "indizes": int(len(I)), "material": mp or "",
+        return {"material": mp or "",
                 "teilnetze": [{"material": mi, "erster": e, "anzahl": n} for mi, e, n in teile if mats.get(mi) is not None],
-                "materialien": {str(k): v for k, v in mats.items() if v is not None},
-                "quader": [P[benutzt].min(0).round(4).tolist(), P[benutzt].max(0).round(4).tolist()]}
+                "materialien": {str(k): v for k, v in mats.items() if v is not None}}
 
     def grundmodell(self, cdf):
         """fehlende .cdf (z. B. „…_subscriber_01.cdf“) -> gleichnamiges Grundmodell im selben Ordner, Name von hinten gekürzt"""
@@ -409,24 +493,42 @@ class Ausgabe:
                 d = self.a.lies(ersatz)
             x = cryxml.lies(d)
             grund = next(iter(x.finde("Model")), None)
-            liste, knochen = [], []
+            grundmat = stamm(grund.get("Material")) if grund is not None else ""
+
+            def mat(at):
+                """Material eines Teils; nennt es nur das Grundmaterial der Baugruppe, gilt das der Farbvariante"""
+                eigen = at.get("Material")
+                if not mtl or not eigen:
+                    return eigen or mtl
+                kurz = stamm(eigen).rsplit("/", 1)[-1].removesuffix("_mat")   # „…_custodian_mat“ ist das Grundmaterial zu „…_custodian_firerat_mat“
+                gleich = stamm(eigen) == grundmat or (stamm(mtl).rsplit("/", 1)[-1] + "_").startswith(kurz + "_")
+                return mtl if gleich else eigen          # Schaft, Patrone usw. behalten ihr eigenes Material
+
+            liste, angehaengt = [], []
             if grund is not None and grund.get("File") and not grund.get("File").lower().endswith(".chr"):
-                liste.append((grund.get("File"), mtl or grund.get("Material"), "Grundmodell"))
+                liste.append((grund.get("File"), mtl or grund.get("Material"), "Grundmodell", None))
             for at in x.finde("Attachment"):
                 b = at.get("Binding")
                 if at.get("Type") == "CA_SKIN" and b:
-                    liste.append((b, at.get("Material") or mtl, at.get("AName")))
+                    liste.append((b, mat(at), at.get("AName"), None))
                 elif at.get("Type") == "CA_BONE" and b:
-                    knochen.append((b, at.get("Material") or mtl, at.get("AName")))
-            if not liste and knochen:                     # nur Teile an Knochen (z. B. Messer): ohne Skelett an den Ursprung gesetzt
-                liste, knochen = knochen, []
-                hinweise.append("Teile ohne Skelett zusammengesetzt – Lage ungeprüft")
-            hinweise += ["Anbauteil an einem Knochen fehlt: " + k[2] for k in knochen]
-            for pf, mt, nm in liste:
+                    angehaengt.append((b, mat(at), at.get("AName"), at))
+            skelett = norm(grund.get("File")) if angehaengt and grund is not None and grund.get("File") else ""
+            sk = self.a.lies(skelett) if skelett else None
+            for b, mt, nm, at in angehaengt:
+                bn = at.get("BoneName").lower()
+                lage = anbaulage(at, None if sk is None else knochen(sk, bn) if skelett.endswith(".chr") else knoten(sk, bn))
+                if lage is None:
+                    hinweise.append("Anbauteil an einem Knochen fehlt: " + nm)
+                else:
+                    liste.append((b, mt, nm, lage))
+            for pf, mt, nm, lage in liste:
                 try:
-                    t = self.teil(pf, mt, nm)
-                    if t:
+                    t = self.teil(pf, mt, nm, lage)
+                    if t and (t["teilnetze"] or lage is None):
                         teile.append(t)
+                    elif t is None and lage is not None:
+                        hinweise.append("Anbauteil an einem Knochen fehlt: " + nm)
                 except Exception as ex:
                     hinweise.append(f"{nm}: {ex}")
         else:
@@ -436,5 +538,8 @@ class Ausgabe:
         if not teile:
             raise ValueError("keine Geometrie lesbar" + (": " + "; ".join(hinweise) if hinweise else ""))
         out = {"schluessel": key, "geo": g, "mtl": norm(mtl) if mtl else "", "kante": self.kante, "teile": teile, "hinweise": hinweise}
-        ziel.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        if not self.leicht:
+            tmp = ziel.with_name(f"{key}.{os.getpid()}.tmp")
+            tmp.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+            ersetze(tmp, ziel)
         return key, out

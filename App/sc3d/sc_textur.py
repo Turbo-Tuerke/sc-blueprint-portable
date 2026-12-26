@@ -97,8 +97,10 @@ class Archiv:
                 b = b[:-len(ext)] + ".dds"
         if not b.endswith(".dds"):
             b += ".dds"
-        kopfdatei = b + ("a" if alpha_datei else "")
+        kopfdatei = b + (".a" if alpha_datei and not self.hat(b + "a") else "a" if alpha_datei else "")   # Kopf des Zweitbilds: …dds.a
         kopf = self.lies(kopfdatei)
+        if kopf is not None and alpha_datei and kopf[:4] == b"\x7c\0\0\0":   # Zweitbilder stehen oft ohne die Kennung „DDS “ da
+            kopf = b"DDS " + kopf
         if kopf is None or kopf[:4] != b"DDS ":
             return None
         h, w = struct.unpack_from("<II", kopf, 12)

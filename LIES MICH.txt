@@ -1,4 +1,4 @@
-﻿SC BLUEPRINT DASHBOARD 6.1.5 - PORTABLE VERSION FUER WINDOWS (64 BIT)
+﻿SC BLUEPRINT DASHBOARD 6.5.1 - PORTABLE VERSION FUER WINDOWS (64 BIT)
 
 START
 1. ZIP vollstaendig in einen eigenen Ordner entpacken (nicht direkt aus dem ZIP starten).
@@ -20,6 +20,11 @@ BEIM ERSTEN START
 
 SPRACHE
 Oben rechts mit der deutschen oder englischen Flagge umschalten. Deutsch ist Standard.
+
+MODENSCHAU
+Ruestung und Kleidung an einer 3D-Figur ansehen, auch mit eigenem Charakter. Beim ersten Oeffnen
+"Jetzt einrichten" klicken (etwa eine Minute). Alles kommt aus der eigenen Data.p4k, im Paket
+liegen keine 3D-Modelle.
 
 OBS
 Browserquelle: http://127.0.0.1:8188/obs.html (nur auf diesem PC erreichbar).

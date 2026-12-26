@@ -23,7 +23,7 @@
  const bau3d=()=>{
   const quelle=document.getElementById('sources');if(!quelle||document.getElementById('lokal3d'))return;
   const box=document.createElement('div');box.id='lokal3d';
-  box.innerHTML='<h3>3D-Modelle aus deiner Spielinstallation</h3><p class="settings-help">Das Dashboard liest dafür nur Modell-, Material- und Texturdateien aus deiner eigenen Data.p4k. Nichts wird hochgeladen oder weitergegeben. Das Einrichten dauert etwa eine halbe Minute; jedes Modell wird erst beim ersten Öffnen gebaut. Nach einem Spiel-Patch richtet es sich von selbst neu ein.</p><div class="nas-catalog-status" id="lokal3dStatus" aria-live="polite">3D-Status wird geprüft …</div><div class="settings-actions"><button class="quiet-button" type="button" id="lokal3dStart">3D-Modelle einrichten</button><button class="quiet-button" type="button" id="lokal3dLeeren">3D-Daten löschen</button></div>';
+  box.innerHTML='<h3>3D-Modelle und Modenschau aus deiner Spielinstallation</h3><p class="settings-help">Das Dashboard liest dafür nur Modell-, Material- und Texturdateien aus deiner eigenen Data.p4k. Nichts wird hochgeladen oder weitergegeben. Das Einrichten dauert etwa eine Minute; jedes Modell wird erst beim ersten Öffnen gebaut. Nach einem Spiel-Patch richtet es sich von selbst neu ein.</p><div class="nas-catalog-status" id="lokal3dStatus" aria-live="polite">3D-Status wird geprüft …</div><div class="settings-actions"><button class="quiet-button" type="button" id="lokal3dStart">3D-Modelle einrichten</button><button class="quiet-button" type="button" id="lokal3dLeeren">3D-Daten löschen</button></div>';
   const vor=quelle.querySelector('details.advanced-settings');if(vor)quelle.insertBefore(box,vor);else quelle.append(box);
   const api=async(body)=>{const r=await fetch('/api/3d-lokal',{cache:'no-store',method:body?'POST':'GET',headers:body?{'Content-Type':'application/json','X-SC-Request':'dashboard'}:{},body:body?JSON.stringify(body):undefined});const j=await r.json();if(!r.ok)throw new Error(j.fehler||j.error||('Fehler '+r.status));return j;};
   const status=box.querySelector('#lokal3dStatus'),start=box.querySelector('#lokal3dStart'),leeren=box.querySelector('#lokal3dLeeren');
@@ -34,6 +34,7 @@
    else if(!s.gefunden)t='Data.p4k nicht gefunden: '+s.p4k+'. Bitte den Spielordner unter „Dieser PC & Pfade“ prüfen.';
    else if(s.laeuft)t='Einrichtung läuft: '+s.phase+' …';
    else if(s.fehler)t='Einrichtung fehlgeschlagen: '+s.fehler;
+   else if(s.modenschauFehler)t='Einrichtung fehlgeschlagen: Modenschau: '+s.modenschauFehler;
    else if(s.eingerichtet)t='Eingerichtet: '+s.items+' Items mit 3D-Modell · '+s.gebaut+' Modelle gebaut ('+s.mb+' MB)'+(s.veraltet?' · Spiel-Patch erkannt, wird beim nächsten Öffnen neu eingerichtet.':'');
    else t='Noch nicht eingerichtet.';
    status.textContent=t;

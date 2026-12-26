@@ -21,6 +21,8 @@ from scbp.alerts import Alerts
 from scbp.scanner import Scanner
 from scbp.source_catalog import SourceCatalog
 from scbp import standalone as standalone_mode
+from scbp import outfits as outfit_regeln
+from scbp import charaktere as charakter_regeln
 from scbp.update_check import UpdateCheck
 from scbp.update_install import Installer
 
@@ -28,7 +30,7 @@ ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get('SCBP_DATA', ROOT / 'data'))
 STATE = Path(os.environ.get('SCBP_STATE', ROOT / 'state'))
 MEDIA = Path(os.environ.get('SCBP_MEDIA', ROOT / 'media'))
-VERSION = '6.1.5'
+VERSION = '6.5.1'
 # 5.0: SCBP_MODE=standalone -> Einzelversion für Windows/Bazzite (kein NAS, integrierter Log-Leser)
 STANDALONE = os.environ.get('SCBP_MODE','').lower()=='standalone'
 THEMES = ['aurum','polaris','sentinel','obsidian','atlas','vanguard','aurora','eclipse','forge','meridian','halo','nocturne']
@@ -311,7 +313,7 @@ def hub_current(svc):
 def cache_policy(raw_path):
  """Versioned assets (?v=...) never change; everything else static is revalidated."""
  parts=urllib.parse.urlsplit(raw_path);path=parts.path
- if path.startswith(('/api/','/data/')) or path in ['/healthz','/health'] or (path.startswith('/3d/') and len(path)>4):return None
+ if path.startswith(('/api/','/data/')) or path in ['/healthz','/health'] or (path.startswith('/3d/') and len(path)>4) or path.startswith('/modenschau/'):return None
  versioned='v' in urllib.parse.parse_qs(parts.query)
  if path.startswith('/media/'):return 'public, max-age=31536000, immutable' if versioned else 'no-cache'
  if path.endswith(('.js','.css')):return 'public, max-age=31536000, immutable' if versioned else 'no-cache'
@@ -530,21 +532,43 @@ class Handler(SimpleHTTPRequestHandler):
   elif re.fullmatch(r'daten/(geo|tex)/[A-Za-z0-9._-]{1,120}',rel) and '..' not in rel:
    file=datei(rel);ctype='image/webp' if rel.endswith('.webp') else 'application/octet-stream'
   else:return self.reply({'fehler':'Nicht gefunden.'},404)
+  return self.send_model_file(file,ctype,q,immer_pruefen=rel=='katalog.json')
+ def serve_modenschau(self,rel,q):
+  """26.12.2026: Teile für die Seite Modenschau aus MEDIA/modenschau (gebaut von sc-3d-katalog/tools/modenschau.py).
+  /modenschau/katalog.json, /modenschau/charakter.json (Köpfe, Haare, Hautbilder), beide auch als …-frau.json, /modenschau/modell/<id>.json, /modenschau/daten/(geo|tex)/<datei>."""
+  root=MEDIA/'modenschau'
+  if STANDALONE and rel=='katalog.json':   # Portable: aus der eigenen Data.p4k, Teile erst beim Ansehen (scbp/modenschau_lokal.py)
+   try:
+    lokal3d_pruefen()
+    if lokal3d().status(lokal3d_p4k())['laeuft']:return self.reply({'fehler':'Die Modenschau wird gerade eingerichtet.'},404)
+   except Exception as exc:print('Modenschau lokal: Prüfung fehlgeschlagen: '+str(exc)[:200],flush=True)
+  if STANDALONE and re.fullmatch(r'modell/[0-9a-f]{16}\.json|daten/tex/[A-Za-z0-9_-]{1,150}\.webp',rel):
+   try:lokal3d().modenschau.hole(lokal3d_p4k(),rel)
+   except Exception as exc:print('Modenschau lokal: Teil nicht gebaut: '+str(exc)[:200],flush=True)
+  if rel in ('katalog.json','charakter.json','katalog-frau.json','charakter-frau.json'):return self.send_model_file(root/rel,'application/json; charset=utf-8',q,immer_pruefen=True)
+  if re.fullmatch(r'modell/[0-9a-f]{16}\.json',rel):return self.send_model_file(root/'daten'/rel,'application/json; charset=utf-8',q)
+  if re.fullmatch(r'daten/(geo|tex)/[A-Za-z0-9._-]{1,160}',rel) and '..' not in rel:return self.send_model_file(root/rel,'image/webp' if rel.endswith('.webp') else 'application/octet-stream',q)
+  return self.reply({'fehler':'Nicht gefunden.'},404)
+ def send_model_file(self,file,ctype,q,immer_pruefen=False):
   # Modelldateien 30 Tage im Browser-Cache. Der Betrachter hängt ?v=<Stand des letzten Abgleichs> an, nach einem Abgleich
   # also neue Adressen. Ohne ?v hilft der ETag (Größe und Änderungszeit → 304 ohne Daten).
   try:st=file.stat()
   except OSError:return self.reply({'fehler':'Nicht gefunden.'},404)
-  etag=f'"{st.st_size:x}-{int(st.st_mtime):x}"';cache='no-cache' if rel=='katalog.json' else ('private, max-age=2592000, immutable' if q.get('v') else 'private, max-age=3600')
+  etag=f'"{st.st_size:x}-{int(st.st_mtime):x}"';cache='no-cache' if immer_pruefen else ('private, max-age=2592000, immutable' if q.get('v') else 'private, max-age=3600')
   if self.headers.get('If-None-Match')==etag:
    self.send_response(304);self.send_header('ETag',etag);self.send_header('Cache-Control',cache);self.end_headers();return
   try:body=file.read_bytes()
   except OSError:return self.reply({'fehler':'Nicht gefunden.'},404)
+  packen=ctype.startswith('application/json') and len(body)>=1024 and 'gzip' in self.headers.get('Accept-Encoding','')
+  if packen:body=static_gzip(str(file)+etag,body)
   self.send_response(200);self.send_header('Content-Type',ctype);self.send_header('Cache-Control',cache);self.send_header('ETag',etag)
+  if ctype.startswith('application/json'):self.send_header('Vary','Accept-Encoding')
+  if packen:self.send_header('Content-Encoding','gzip')
   self.send_header('Content-Length',str(len(body)));self.end_headers()
-  # In 64-KB-Stücken: ein einzelnes write() mit ~2 MB brach unter Windows bei gleichzeitigen Abrufen nach rund 19 s
-  # unvollständig ab (Test 13.12.2026: 22 von 48 Abrufen; in Stücken 0 von 48).
+  # In 16-KB-Stücken: größere bleiben unter Windows bei gleichzeitigen Abrufen auf demselben PC manchmal 10–19 s stecken und
+  # brechen dann ab (gemessen 26.12.2026: 64 KB 21 von 1200 Abrufen, 16 KB 0 von 1200 und schneller).
   try:
-   for i in range(0,len(body),65536):self.wfile.write(body[i:i+65536])
+   for i in range(0,len(body),16384):self.wfile.write(body[i:i+16384])
   except (BrokenPipeError,ConnectionResetError):pass
  def list_directory(self,path):self.send_error(403);return None
  def do_GET(self):
@@ -553,6 +577,9 @@ class Handler(SimpleHTTPRequestHandler):
    if path=='/api/update':return self.reply(update_status())
    if path in ['/healthz','/health']:return self.reply({'ok':True,'version':VERSION,'mode':'standalone' if STANDALONE else 'nas'})
    if path.startswith('/3d/') and len(path)>4:return self.serve_3d(path[4:],q)
+   if path.startswith('/modenschau/'):return self.serve_modenschau(path[12:],q)
+   if path=='/api/charaktere':return self.reply({'charaktere':charakter_regeln.lese(read_json(STATE/'charaktere.json',{}))})
+   if path=='/api/outfits':return self.reply({'outfits':outfit_regeln.lese(read_json(STATE/'outfits.json',{}))})
    if path=='/api/3d-lokal':
     if not STANDALONE:return self.reply({'fehler':'Nur in der Portable.'},404)
     return self.reply(lokal3d().status(lokal3d_p4k()))
@@ -647,6 +674,14 @@ class Handler(SimpleHTTPRequestHandler):
     elif aktion=='leeren':l.leeren()
     else:return self.reply({'fehler':'Unbekannte Aktion.'},400)
     return self.reply(l.status(p4k))
+   if path=='/api/charaktere':
+    with LOCK:
+     liste,neu=charakter_regeln.aendere(charakter_regeln.lese(read_json(STATE/'charaktere.json',{})),body,now());write_json(STATE/'charaktere.json',{'charaktere':liste})
+    return self.reply({'charaktere':liste,'id':neu})
+   if path=='/api/outfits':
+    with LOCK:
+     liste=outfit_regeln.aendere(outfit_regeln.lese(read_json(STATE/'outfits.json',{})),body,now());write_json(STATE/'outfits.json',{'outfits':liste})
+    return self.reply({'outfits':liste})
    if path in ['/api/config','/api/config/restore']:
     result=save_config(body,path.endswith('/restore'))
     if not result['settings']['alerts']['enabled']:services()['alerts'].clear()
@@ -781,4 +816,5 @@ if __name__=='__main__':
  # Einzelversion: nur dieser PC (OBS läuft auf demselben Rechner). Freigabe im Heimnetz mit SCBP_HOST=0.0.0.0.
  host=os.environ.get('SCBP_HOST','127.0.0.1' if STANDALONE else '0.0.0.0')
  print(f'SC Blueprint Dashboard {VERSION} · {"Einzelversion" if STANDALONE else "NAS"} · http://{"127.0.0.1" if host=="0.0.0.0" else host}:{port}/',flush=True)
+ ThreadingHTTPServer.request_queue_size=64   # Modenschau: viele Dateien auf einmal; mit 5 (Vorgabe) wies Windows einzelne Verbindungen ab
  ThreadingHTTPServer((host,port),Handler).serve_forever()

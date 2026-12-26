@@ -7,6 +7,8 @@ Die Ausgabe eines Modells (Geometrie + Texturen) macht tools/modell3d.py erst be
 
 Geometrie steht in SGeometryResourceParams. Bei Kleidung und Rüstung ist die Haupt-Geometrie nur die Lagerkiste;
 das getragene Teil steht unter SubGeometry mit der Marke „Male“ (genommen) bzw. „Female“.
+Farbvarianten von Waffen nennen in SCItemWeaponComponentParams.geometryTags eine Marke (z. B. „Tint03“); die SubGeometry mit
+dieser Marke bringt Material und Palette der Variante mit, manchmal auch eine eigene Form.
 """
 import collections
 import json
@@ -68,18 +70,23 @@ def palette(geo):
     return p
 
 
-def geometrie(inst):
-    """Geometrie-, Materialpfad und Palette: getragenes Teil (Male) vor der Haupt-Geometrie"""
+def geometrie(inst, marke="Male"):
+    """Geometrie-, Materialpfad und Palette: Unterform mit dieser Marke (getragenes Teil oder Farbvariante) vor der Haupt-Geometrie"""
     g = inst.get("Geometry") or {}
     wahl = None
     for sg in g.get("SubGeometry") or []:
-        if isinstance(sg, dict) and sg.get("Tags") == "Male":
+        if isinstance(sg, dict) and str(sg.get("Tags") or "").lower() == marke.lower():
             wahl = sg.get("Geometry") or {}
             break
     haupt = g.get("Geometry") or {}
     geo = wahl or haupt
+    form = ((haupt.get("Geometry") or {}).get("path") or "").strip()
     pfad = ((geo.get("Geometry") or {}).get("path") or "").strip()
-    mtl = ((geo.get("Material") or {}).get("path") or "").strip() or ((haupt.get("Material") or {}).get("path") or "").strip()
+    mtl = ((geo.get("Material") or {}).get("path") or "").strip()
+    if marke != "Male":
+        pfad = pfad or form
+    if not mtl and (marke == "Male" or pfad.lower() == form.lower()):   # eine Variante mit eigener Form bringt ihr Material selbst mit
+        mtl = ((haupt.get("Material") or {}).get("path") or "").strip()
     return pfad, mtl, palette(geo) or palette(haupt)
 
 
@@ -143,7 +150,8 @@ def main():
         if not name and not kurz:
             ohne[kat[0] + " ohne Namen"] += 1
             continue
-        pfad, mtl, pal = geometrie(inst(comp["SGeometryResourceParams"], 8))
+        marke = str(inst(comp["SCItemWeaponComponentParams"], 0).get("geometryTags") or "").strip() if "SCItemWeaponComponentParams" in comp else ""
+        pfad, mtl, pal = geometrie(inst(comp["SGeometryResourceParams"], 8), marke or "Male")
         if not pfad:
             ohne[kat[0] + " ohne Geometrie"] += 1
             continue

@@ -10,6 +10,7 @@ Nichts wird heruntergeladen oder weitergegeben. Die Portable liest nur die Spiel
      und daten/klassen.json. Das Popup zeigt den 3D-Knopf nur für diese Items.
   3. Ein Modell wird erst gebaut, wenn es jemand öffnet: nur dessen Dateien werden gelesen, umgewandelt (wie die
      NAS-Fassung: kompakte Geometrie SCK1, Texturen 512/256 px, Budget 2 MB) und unter MEDIA/3d/daten vorgehalten.
+  4. Die Modenschau bekommt beim Einrichten ihre Kataloge und baut Teile ebenso erst beim Ansehen (modenschau_lokal.py).
 
 Die Werkzeuge (p4k, dcb, katalog3d, modell3d, dashboard_3d …) stammen aus projekte/sc-3d-katalog/tools. Die Portable
 bringt sie unter App/sc3d mit (build-portable.py). Braucht Python ≥ 3.14 (compression.zstd), numpy und Pillow.
@@ -24,11 +25,14 @@ import sys
 import threading
 import time
 
-# Nur diese Dateien aus der Data.p4k werden je gelesen: Modelle, Materialien, Texturen (+ Teilstufen), dazu einmalig
+from .modenschau_lokal import ModenschauLokal
+
+# Nur diese Dateien aus der Data.p4k werden je gelesen: Modelle, Materialien, Texturen (+ Teilstufen), die Gesichtsformen
+# der Charaktererstellung, dazu einmalig
 # Spieldatenbank und Namenstexte für den Katalog. Alles andere (Skripte, Audio, Spielwerte …) bleibt unberührt.
-ERLAUBT = re.compile(r'(\.(skin|skinm|cgf|cgfm|cga|cgam|cdf|mtl)|\.dds(\.\d{1,2})?a?)$')
+ERLAUBT = re.compile(r'(\.(skin|skinm|cgf|cgfm|cga|cgam|cdf|chr|mtl)|_pu_(head|eyes)\.dna|\.dds(\.\d{1,2})?a?|\.dds\.a)$')   # .dds.a: Kopf des Glanzbilds
 KATALOG_DATEIEN = ('game2.dcb', 'localization/english/global.ini')
-VERSION = 1      # Aufbau des lokalen Stands; eine Änderung richtet alles neu ein
+VERSION = 3      # Aufbau des lokalen Stands; eine Änderung richtet alles neu ein
 
 
 def werkzeuge():
@@ -74,6 +78,7 @@ class Lokal3D:
         snapshot_fn(): Items des Dashboards als Liste von dicts (name, blueprint.tag)."""
         self.ziel, self.arbeit, self.snapshot_fn, self.log = pathlib.Path(media3d), pathlib.Path(arbeit), snapshot_fn, log
         self.roh = self.arbeit / 'roh'
+        self.modenschau = ModenschauLokal(self.ziel.parent / 'modenschau', self.arbeit, werkzeuge, log)
         self.stand_pfad = self.ziel / '_lokal.json'
         self.sperre, self.bau_sperre = threading.Lock(), threading.Lock()
         self.lauf = None                 # laufende Einrichtung (Thread)
@@ -92,12 +97,14 @@ class Lokal3D:
         gefunden = p4k.is_file()
         veraltet = bool(st) and gefunden and (st.get('sig') != signatur(p4k) or st.get('version') != VERSION)
         groesse = 0
-        if (self.ziel / 'daten').is_dir():
-            groesse = sum(f.stat().st_size for f in (self.ziel / 'daten').rglob('*') if f.is_file())
+        for d in (self.ziel / 'daten', self.modenschau.ziel):
+            if d.is_dir():
+                groesse += sum(f.stat().st_size for f in d.rglob('*') if f.is_file())
         return {'bereit': bereit(), 'p4k': str(p4k), 'gefunden': gefunden, 'eingerichtet': bool(st.get('zeit')),
                 'veraltet': veraltet, 'laeuft': bool(self.lauf and self.lauf.is_alive()), 'phase': self.phase,
                 'fortschritt': round(self.fortschritt, 3), 'fehler': self.fehler, 'zeit': st.get('zeit'),
                 'items': st.get('items', 0), 'gebaut': len(list((self.ziel / 'daten' / 'modell').glob('*.json'))) if (self.ziel / 'daten' / 'modell').is_dir() else 0,
+                'modenschau': self.modenschau.da(), 'modenschauFehler': self.modenschau.fehler,
                 'mb': round(groesse / 1e6, 1)}
 
     # ---------- Werkzeuge laden ----------
@@ -139,6 +146,12 @@ class Lokal3D:
             self._archiv = Archiv()
         return self._archiv
 
+    def _archiv_schliessen(self):
+        if self._archiv is not None:                       # sonst lässt sich index.sqlite unter Windows nicht ersetzen
+            self._archiv.db.close()
+            self._archiv.f.close()
+        self._archiv = self._ausgabe = None
+
     # ---------- Einrichten ----------
     def einrichten(self, p4k, still=False):
         """startet die Einrichtung im Hintergrund (Index, Katalog, Zuordnung). Gibt False zurück, wenn sie schon läuft."""
@@ -161,14 +174,15 @@ class Lokal3D:
             self.arbeit.mkdir(parents=True, exist_ok=True)
             sig = signatur(p4k)
             m = self._module(p4k)
-            with self.bau_sperre:
-                self._archiv = self._ausgabe = None
+            with self.bau_sperre, self.modenschau.angehalten():
+                self._archiv_schliessen()
                 self.phase = 'Inhaltsverzeichnis der Data.p4k lesen'
                 self._index(m, p4k)
                 self.phase = 'Spieldatenbank lesen'
                 self.fortschritt = 0.5
-                self._katalog(m, p4k)
-                if self.stand().get('sig') != sig or self.stand().get('version') != VERSION:
+                neu = self.stand().get('sig') != sig or self.stand().get('version') != VERSION
+                self._katalog(m, p4k, neu)
+                if neu:
                     # neuer Spielstand: früher gebaute Modelle passen evtl. nicht mehr
                     for d in (self.ziel / 'daten', self.roh / 'daten'):
                         shutil.rmtree(d, ignore_errors=True)
@@ -204,7 +218,7 @@ class Lokal3D:
         os.replace(tmp, db)
         self.log(f'3D lokal: {len(zeilen)} von {n} Einträgen gemerkt')
 
-    def _katalog(self, m, p4k):
+    def _katalog(self, m, p4k, neu):
         """Spieldatenbank und englische Texte kurz auslagern, Katalog bauen, Kopien wieder löschen"""
         a = self._archiv_oeffnen(p4k)
         dcb_pfad, ini = self.arbeit / 'Game2.dcb', self.arbeit / 'global_en.ini'
@@ -217,6 +231,8 @@ class Lokal3D:
                 del daten
             import katalog3d
             katalog3d.main()
+            self.phase, self.fortschritt = 'Modenschau vorbereiten', 0.6
+            self.modenschau.einrichten(p4k, lambda x: setattr(self, 'fortschritt', 0.6 + 0.3 * x), neu)
         finally:
             import gc
             for mod in ('katalog3d', 'spieldaten', 'dcb'):
@@ -319,9 +335,10 @@ class Lokal3D:
     # ---------- Aufräumen ----------
     def leeren(self):
         """alle lokal gebauten 3D-Daten löschen (die Data.p4k bleibt unberührt)"""
-        with self.bau_sperre:
-            self._archiv = self._ausgabe = None
+        with self.bau_sperre, self.modenschau.angehalten():
+            self._archiv_schliessen()
             shutil.rmtree(self.ziel, ignore_errors=True)
+            self.modenschau.leeren()
             shutil.rmtree(self.arbeit, ignore_errors=True)
             self.phase, self.fehler, self.fortschritt = '', '', 0.0
 

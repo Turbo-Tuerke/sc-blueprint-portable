@@ -20,7 +20,7 @@ Zentrale-Katalog (S:/sc-agenten-zentrale/data/3d) und kopiert nur das, was fehlt
   * _sync.json im Ziel hält den Stand fest. Haben sich beide Quellen seitdem nicht geändert, endet es sofort
     (--immer erzwingt den Abgleich).
 
-Aufruf:  D:/Claude/sc3d-arbeit/venv/Scripts/python.exe tools/dashboard_3d.py [--probe] [--immer] [--aufraeumen]
+Aufruf:  pfad-fehlt tools/dashboard_3d.py [--probe] [--immer] [--aufraeumen]
          (braucht Pillow; mit py -3 gestartet, wechselt es von selbst in dieses venv)
 Der Wächter (Video/video-auftraege/waechter.ps1) ruft es jede Minute auf, wenn sich eine der Quellen geändert hat,
 und lauf.py nach jedem Zieh-Lauf.
@@ -43,7 +43,7 @@ DASHBOARD = pathlib.Path(os.environ.get('SC3D_DASHBOARD', r'S:\sc-blueprint-dash
 ZIEL = DASHBOARD / 'media' / '3d'
 SNAPSHOT = DASHBOARD / 'state' / 'catalog' / 'snapshot.json'
 VERWEIS = re.compile(r'"((?:geo|tex)/[^"\\]+)"')
-VENV = pathlib.Path(os.environ.get('SC3D_VENV_PYTHON', r'D:\Claude\sc3d-arbeit\venv\Scripts\python.exe'))
+VENV = pathlib.Path(os.environ.get('SC3D_VENV_PYTHON', r'pfad-fehlt'))
 TEXTUR = {'haupt': 512, 'muster': 256, 'qualitaet': 88,    # Grenzen fürs Dashboard; eine Änderung verkleinert alles neu
           'klein_haupt': 256, 'klein_muster': 128, 'max_anzahl': 16, 'budget': 2_000_000}
 AUSWAHL = 2      # Regel in begrenze_texturen; 2 = nur Muster-Normalen weglassen, Farben bleiben

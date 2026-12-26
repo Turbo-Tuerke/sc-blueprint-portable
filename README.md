@@ -1,6 +1,6 @@
 # SC Blueprint Dashboard – Portable Version
 
-**Version 6.1.5** · Windows 10/11 (64 Bit) · Deutsch und Englisch
+**Version 6.5.1** · Windows 10/11 (64 Bit) · Deutsch und Englisch
 
 <p align="center">
   <a href="https://github.com/Turbo-Tuerke/sc-blueprint-portable/releases/latest"><img src="https://img.shields.io/github/v/release/Turbo-Tuerke/sc-blueprint-portable?label=Download&style=for-the-badge&logo=windows&color=2ea043" alt="Download: neueste Version / latest version"></a>
@@ -29,6 +29,7 @@ Inoffizielles Fan-Werkzeug für Star Citizen. Es zeigt alle Baupläne (Blueprint
 | 🎯 | Welche Aufträge welchen Bauplan als Belohnung geben (mit Chance) | Which contracts reward which blueprint (with drop chance) |
 | ⛏️ | Wo du die Materialien findest | Where to find the materials |
 | ✅ | Besitz automatisch aus deinem `Game.log` (auch alte LogBackups) | Ownership detected automatically from your `Game.log` (incl. old LogBackups) |
+| 👕 | Modenschau: Rüstung und Kleidung in 3D anprobieren, auch am eigenen Charakter (aus deiner Spielinstallation) | Fashion Show: try on armour and clothing in 3D, even on your own character (from your game installation) |
 | 📺 | OBS-Einblendung, wenn du im Stream einen neuen Bauplan findest | OBS overlay that pops up when you find a new blueprint on stream |
 | 🔄 | Aktualisiert sich auf Wunsch selbst über GitHub-Releases | Optional self-update from GitHub releases |
 | 🔒 | Läuft nur lokal, ohne Konto, kostenlos | Runs locally only, no account, free |

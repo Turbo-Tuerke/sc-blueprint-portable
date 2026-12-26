@@ -153,7 +153,7 @@ vec3 himmel(vec3 r){   /* einfache Umgebung für Spiegelungen: heller Himmel, du
 vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.0,1.0); }
 void main(){
   vec4 bl=texture(uBlend,vUV); vec4 hal=texture(uHal,vUV);
-  /* Maske: Rot = Schicht 2, Grün = Schicht 3, Blau = Schicht 4, Rest = Schicht 1. Fehlt eine Schicht, fällt ihr Anteil an Schicht 1. */
+  /* Platz 1–3 = Rot, Grün, Blau der Maske, Platz 0 = der Rest (Zuordnung zu den Schichten siehe bereite). Fehlt ein Platz, fällt sein Anteil an den Rest. */
   float w2=bl.r*uDa.y, w3=bl.g*uDa.z, w4=bl.b*uDa.w; float s=w2+w3+w4; if (s>1.0){ w2/=s; w3/=s; w4/=s; s=1.0; } float w1=1.0-s;
   vec3 alb=vec3(0.0), f0=vec3(0.0); float glanz=0.0; vec2 fein=vec2(0.0);
   schicht(0,uD0,uN0,w1,alb,f0,glanz,fein); schicht(1,uD1,uN1,w2,alb,f0,glanz,fein); schicht(2,uD2,uN2,w3,alb,f0,glanz,fein); schicht(3,uD3,uN3,w4,alb,f0,glanz,fein);
@@ -280,13 +280,15 @@ function bereite(mat,merk,pal){
   const T=(p,ers,k)=>p?textur(p,k,ers,merk):{t:ers};
   if (mat.art==="schicht"){
     u.tex[0]=T(mat.ddn,flach); u.tex[1]=T(mat.blend,weiss); u.tex[2]=T(mat.hal,weiss); u.tex[3]={t:weiss};
-    mat.schichten.forEach((L,i)=>{ if (!L) return; u.da[i]=1;
+    /* Maske: Rot = Schicht 1, Grün = 2, Blau = 3, der Rest ist Schicht 4 (fehlt sie, die letzte vorhandene). Ohne Maske gilt nur die erste.
+       Platz 0 im Shader ist der Rest, Platz 1–3 sind Rot, Grün, Blau. */
+    const da=[0,1,2,3].filter(i=>mat.schichten[i]), rest=mat.blend?da[da.length-1]:da[0];
+    [rest,0,1,2].forEach((von,i)=>{ const L=mat.schichten[von]; if (!L||(i&&(von===rest||!mat.blend))) return; u.da[i]=1;
       const e=pal[["","A","B","C"][L.palette]||""], pf=e?e.farbe.map(lin):[1,1,1];
       const metall=L.faerbt===2||Math.max(...L.spiegel)>0.2;                        // Metall: die Farbe steckt in der Spiegelung
       for (let k=0;k<3;k++){ u.tint[i*3+k]=L.farbe[k]*(metall?1:L.tint[k]*pf[k]); u.f0[i*3+k]=L.spiegel[k]*(metall?L.tint[k]*pf[k]:1); }
       u.kachel[i]=L.kachelung; u.glanz[i]=Math.min(0.97,L.glanz*L.glanzmal*(e?e.glanz/255:1));
       u.hatD[i]=L.diff?1:0; u.hatN[i]=L.norm?1:0; u.tex[4+i]=T(L.diff,weiss,true); u.tex[8+i]=T(L.norm,flach,true); });
-    if (!mat.blend) u.da[1]=u.da[2]=u.da[3]=0;
   } else {
     const glas=mat.art==="glas"; u.da[0]=1; u.kachel[0]=1;
     u.tex[0]=T(mat.norm,flach); u.tex[1]={t:weiss}; u.tex[2]={t:weiss}; u.tex[3]={t:weiss}; u.tex[4]=T(mat.diff,weiss); u.hatD[0]=mat.diff&&!glas?1:0;

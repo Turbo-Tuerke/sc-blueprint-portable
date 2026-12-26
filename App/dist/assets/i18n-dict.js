@@ -476,17 +476,20 @@
   var D = window.SCBP_I18N = window.SCBP_I18N || {};
   var add = function (o) { for (var k in o) D[k] = o[k]; };
   add({
-    '3D-Modelle aus deiner Spielinstallation': '3D models from your game installation',
-    'Das Dashboard liest dafür nur Modell-, Material- und Texturdateien aus deiner eigenen Data.p4k. Nichts wird hochgeladen oder weitergegeben. Das Einrichten dauert etwa eine halbe Minute; jedes Modell wird erst beim ersten Öffnen gebaut. Nach einem Spiel-Patch richtet es sich von selbst neu ein.':
-      'For this, the dashboard only reads model, material and texture files from your own Data.p4k. Nothing is uploaded or shared. Setup takes about half a minute; each model is built the first time you open it. After a game patch it sets itself up again automatically.',
+    '3D-Modelle und Modenschau aus deiner Spielinstallation': '3D models and fashion show from your game installation',
+    'Das Dashboard liest dafür nur Modell-, Material- und Texturdateien aus deiner eigenen Data.p4k. Nichts wird hochgeladen oder weitergegeben. Das Einrichten dauert etwa eine Minute; jedes Modell wird erst beim ersten Öffnen gebaut. Nach einem Spiel-Patch richtet es sich von selbst neu ein.':
+      'For this, the dashboard only reads model, material and texture files from your own Data.p4k. Nothing is uploaded or shared. Setup takes about a minute; each model is built the first time you open it. After a game patch it sets itself up again automatically.',
     'KONFIGURATION': 'CONFIGURATION',
+    'Modenschau einrichten': 'Set up the fashion show', 'Jetzt einrichten': 'Set up now', 'Fortschritt der Einrichtung': 'Setup progress',
+    'Die Figur, Rüstungen und Kleidung kommen aus deiner eigenen Spielinstallation. Das Dashboard liest dafür nur deine Data.p4k, nichts wird hochgeladen oder weitergegeben. Das dauert etwa eine Minute und ist nach jedem Spiel-Patch von selbst wieder aktuell.':
+      'The figure, armor and clothing come from your own game installation. The dashboard only reads your Data.p4k for this; nothing is uploaded or shared. It takes about a minute and updates itself after every game patch.',
     '3D-Status wird geprüft …': 'Checking 3D status …', '3D-Modelle einrichten': 'Set up 3D models', 'Neu einrichten': 'Set up again',
     '3D-Daten löschen': 'Delete 3D data', 'Noch nicht eingerichtet.': 'Not set up yet.',
     'Dafür braucht die Portable Python 3.14 oder neuer.': 'This needs Python 3.14 or newer in the portable version.',
     'numpy oder Pillow fehlt in der Portable.': 'numpy or Pillow is missing in the portable version.',
     'Die 3D-Werkzeuge fehlen in der Portable.': 'The 3D tools are missing in the portable version.'
   });
-  var phase = { 'Start': 'Starting', 'Inhaltsverzeichnis der Data.p4k lesen': 'Reading the Data.p4k index', 'Spieldatenbank lesen': 'Reading the game database', 'Items zuordnen': 'Matching items', 'Fertig': 'Done' };
+  var phase = { 'Start': 'Starting', 'Inhaltsverzeichnis der Data.p4k lesen': 'Reading the Data.p4k index', 'Spieldatenbank lesen': 'Reading the game database', 'Items zuordnen': 'Matching items', 'Modenschau vorbereiten': 'Preparing the fashion show', 'Fertig': 'Done' };
   window.SCBP_I18N_RULES = (window.SCBP_I18N_RULES || []).concat([
     [/^Eingerichtet: (\d+) Items mit 3D-Modell · (\d+) Modelle gebaut \(([\d.]+) MB\)( · Spiel-Patch erkannt, wird beim nächsten Öffnen neu eingerichtet\.)?$/, function (m, n, g, mb, p) {
       return 'Set up: ' + n + ' items with a 3D model · ' + g + ' models built (' + mb + ' MB)' + (p ? ' · Game patch detected, will be set up again on next open.' : ''); }],
@@ -547,5 +550,33 @@
     [/Katalog (\S+) aktiv\. /g, 'Catalog $1 active. ', true],
     [/Deutsche Texte aus Build (\S+) übernommen, soweit unverändert \((\d+) neue oder geänderte Texte noch auf Englisch\)\./g, 'German texts taken from build $1 where unchanged ($2 new or changed texts still in English).', true],
     [/Neue Prüfung alle (\d+) Minuten\./g, 'Checked again every $1 minutes.', true]
+  ]);
+  // Modenschau (26.12.2026)
+  add({
+    'Modenschau': 'Fashion show', 'Modenschau · SC Blueprint Archive': 'Fashion show · SC Blueprint Archive', 'Bereich': 'Section',
+    'Angezogen': 'Wearing', 'Alles ausziehen': 'Take everything off', 'Ausziehen': 'Take off', 'Nichts angezogen': 'Nothing worn', 'Verdeckt': 'Hidden by another piece',
+    'Charakter laden': 'Load character', 'Standardfigur Mann': 'Default figure, male', 'Standardfigur Frau': 'Default figure, female', 'Die weibliche Figur ist noch nicht eingerichtet.': 'The female figure is not set up yet.', 'Wo liegt mein Charakter?': 'Where is my character?', 'Kopieren': 'Copy', 'Ordner der Charakterdateien': 'Folder with the character files',
+    'Im Spielordner. Passe den Pfad einmal an, kopiere ihn und füge ihn im Auswahlfenster oben in die Adresszeile ein.': 'In the game folder. Adjust the path once, copy it and paste it into the address bar at the top of the file picker.',
+    'Charakter löschen': 'Delete character', 'Charakter geladen.': 'Character loaded.', 'Charakter geladen. Einzelne Teile sind neuer als die Spieldaten hier und fehlen.': 'Character loaded. Some parts are newer than the game data here and are missing.', 'Charakter gelöscht.': 'Character deleted.', 'Pfad kopiert.': 'Path copied.', 'Bitte mit Strg+C kopieren.': 'Please copy with Ctrl+C.',
+    'Diesen Charakter löschen? Die Datei im Spiel bleibt erhalten.': 'Delete this character? The file in the game stays.', 'Diesen Charakter gibt es nicht mehr.': 'This character no longer exists.',
+    'Diese Datei ist kein lesbarer Charakter aus Star Citizen.': 'This file is not a readable Star Citizen character.',
+    'Mehr als 40 Charaktere gehen nicht. Bitte zuerst einen löschen.': 'No more than 40 characters are possible. Please delete one first.',
+    'Meine Outfits': 'My outfits', 'Name des Outfits': 'Outfit name', 'Noch kein Outfit gespeichert.': 'No outfit saved yet.', 'Outfit löschen': 'Delete outfit',
+    'Outfit gespeichert.': 'Outfit saved.', 'Outfit gelöscht.': 'Outfit deleted.', 'Dieses Outfit löschen?': 'Delete this outfit?',
+    'Ein Outfit mit diesem Namen gibt es schon. Überschreiben?': 'An outfit with this name already exists. Overwrite it?', 'Bitte gib dem Outfit einen Namen.': 'Please give the outfit a name.',
+    'Der Name braucht 1 bis 60 Zeichen.': 'The name needs 1 to 60 characters.', 'Das Outfit ist leer.': 'The outfit is empty.', 'Dieses Outfit gibt es nicht mehr.': 'This outfit no longer exists.',
+    'Figur': 'Figure', 'Drehbare Figur. Pfeiltasten drehen und zoomen.': 'Rotatable figure. Arrow keys rotate and zoom.', 'Lädt …': 'Loading …', 'Ganz': 'Full', 'Kopf': 'Head',
+    'Oberkörper': 'Upper body', 'Füße': 'Feet', 'Drehen': 'Rotate', 'Auswahl': 'Selection', 'Name suchen …': 'Search by name …', 'Name suchen': 'Search by name',
+    'Kein Teil mit diesem Namen.': 'No piece with this name.', 'Torso': 'Core', 'Unteranzug': 'Undersuit',
+    'Kopfbedeckung': 'Headwear', 'Brille': 'Eyewear', 'Oberteil': 'Shirt', 'Jacke': 'Jacket', 'Hose': 'Pants',
+    '1 Teil': '1 piece', '1 Teil fehlt im Katalog': '1 piece is missing from the catalog', 'Die 3D-Teile für die Modenschau sind noch nicht eingerichtet.': 'The 3D pieces for the fashion show are not set up yet.',
+    'Der Katalog ließ sich nicht laden.': 'The catalog could not be loaded.', 'Dieser Browser kann kein WebGL 2. Die Figur braucht das.': 'This browser does not support WebGL 2, which the figure needs.'
+  });
+  window.SCBP_I18N_RULES = (window.SCBP_I18N_RULES || []).concat([
+    [/^([\d.,]+) Teile$/, '$1 pieces'],
+    [/^(\d+) Varianten$/, '$1 variants'],
+    [/^(\d+) Teile fehlen im Katalog$/, '$1 pieces are missing from the catalog'],
+    [/^Nicht geladen: (.+)$/, 'Not loaded: $1'],
+    [/^Für diese Figur nicht im Spiel: (.+)$/, 'Not in the game for this figure: $1']
   ]);
 })();
