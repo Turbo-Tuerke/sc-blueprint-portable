@@ -156,7 +156,10 @@
       '@media (max-width:760px){.obsidian-overline{flex-wrap:wrap;row-gap:4px}.i18n-flags{margin-left:auto}.i18n-note{display:none!important}}' +
       '.i18n-note{display:inline-block;font-size:11px;letter-spacing:.02em;text-transform:none;opacity:.85;margin-right:4px;cursor:default}.i18n-note[hidden]{display:none}' +
       '.i18n-note[data-state="ok"]{color:#6fcf97}.i18n-note[data-state="pending"]{color:#e5b46a}' +
-      (lang === 'en' ? '.reference-layout #detailDialog .dialog-header>div:after{content:"Blueprint dossier"}' : '');
+      (lang === 'en' ? '.reference-layout #detailDialog .dialog-header>div:after{content:"Blueprint dossier"}' +
+        '.gallery-frame.has-error::before{content:"IMAGE UNAVAILABLE"}' +
+        '[data-layout=sentinel] #detailDialog .dialog-header:before{content:"GOAL DETAILS"}' +
+        '@media (max-width:720px){.class-pair::before{content:"Class "}}' : '');
     document.head.appendChild(s);
   }
 

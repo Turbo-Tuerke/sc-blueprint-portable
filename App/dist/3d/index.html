@@ -117,6 +117,14 @@ html.einbetten #ansicht:disabled,html.einbetten #fein:disabled{opacity:1;cursor:
 "use strict";
 const Q=new URLSearchParams(location.search), DATEN="daten/"; let STAND="";   /* ?v=… aus dem Server: neuer Abgleich = neue Adressen, kein alter Cache */
 const $=id=>document.getElementById(id);
+/* 6.6.0 Englische Ansicht: Sprache wie im Dashboard (Cookie scbp-lang aus i18n.js) */
+const EN=/(?:^|;\s*)scbp-lang=en/.test(document.cookie), WORT={"Rüstung":"Armour","Waffen":"Weapons","Werkzeug":"Tools","Anbauteile":"Attachments","Munition":"Ammunition","Schiffsmodule":"Ship components",
+  "Arme":"Arms","Beine":"Legs","Helm":"Helmet","Rucksack":"Backpack","Unteranzug":"Undersuit","Bergbaulaser":"Mining laser","Bergbaumodul":"Mining module","Bergungskopf":"Salvage head","Bergungsmodul":"Salvage module",
+  "Gerät":"Device","Gewehr":"Rifle","Kraftwerk":"Power plant","Kühler":"Cooler","Messer":"Knife","Mündung":"Barrel","Pistole":"Pistol","Quantumantrieb":"Quantum drive","Schiffswaffe":"Ship weapon","Schildgenerator":"Shield generator",
+  "Schwere Waffe":"Heavy weapon","Traktorstrahl":"Tractor beam","Unterlauf":"Underbarrel","Visier":"Sight","Magazin":"Magazine",
+  "HOLE MODELL (beim ersten Mal aus dem Spielarchiv) …":"GETTING MODEL (from the game archive the first time) …","LADE TEXTUREN …":"LOADING TEXTURES …"}, W=t=>EN&&WORT[t]||t;
+if (EN){ document.documentElement.lang="en"; $("licht").previousElementSibling.textContent="ROTATE LIGHT"; $("drehen").nextSibling.nodeValue=" Rotate"; $("teile").previousElementSibling.textContent="PARTS"; $("satz").nextSibling.nodeValue=" Full set (helmet, core, arms, legs)"; $("ladetext").textContent="LOADING …";
+  $("hilfe").textContent="Drag: rotate · Mouse wheel: distance · Right button or Shift: move · Double-click: reset"; }
 const cv=$("c"), gl=cv.getContext("webgl2",{antialias:true,alpha:false,powerPreference:"low-power"});
 const fehler=t=>{ $("fehler").textContent=t; $("lade").style.display="none"; };
 if (!gl) fehler("Dieser Browser kann kein WebGL 2 – der Betrachter braucht das.");
@@ -233,7 +241,7 @@ function raeume(){ for (const T of TEILE){ if (T.vao) gl.deleteVertexArray(T.vao
 async function waehle(klasse){
   const meiner=++lauf; gewaehlt=klasse; for (const z of $("eintraege").children) z.classList.toggle("an",z.dataset.k===klasse);
   Q.set("klasse",klasse); history.replaceState(null,"","?"+Q.toString());
-  $("fehler").textContent=""; $("leer").style.display="none"; $("lade").style.display="block"; $("ladetext").textContent="HOLE MODELL (beim ersten Mal aus dem Spielarchiv) …"; document.querySelector("#lade i").style.width="0";
+  $("fehler").textContent=""; $("leer").style.display="none"; $("lade").style.display="block"; $("ladetext").textContent=W("HOLE MODELL (beim ersten Mal aus dem Spielarchiv) …"); document.querySelector("#lade i").style.width="0";
   const hole=async k=>{ const r=await fetch("modell?klasse="+encodeURIComponent(k),{cache:"no-store"}), m=await r.json(); if (m.stand) STAND="?v="+m.stand; if (!r.ok||m.fehler) throw new Error(m.fehler||("Fehler "+r.status)); return m; };
   const satz=$("satz").checked?satzVon(klasse):[];   /* ganzer Rüstungssatz: die Geschwister-Teile mitladen */
   let M; try { M=await hole(klasse); const rest=await Promise.all(satz.map(k=>hole(k).catch(()=>null)));
@@ -241,7 +249,7 @@ async function waehle(klasse){
     for (const m of rest) if (m){ m.teile.forEach(t=>{ t.pal=m.eintrag.pal; t.art=m.eintrag.art; t.voll=m.eintrag.name; t.name=m.eintrag.art; }); M.teile.push(...m.teile); M.hinweise.push(...m.hinweise); } }
   catch(e){ if (meiner===lauf) fehler("Dieses Modell ließ sich nicht laden:\n"+e.message); return; }
   if (meiner!==lauf) return;
-  raeume(); $("ladetext").textContent="LADE TEXTUREN …";
+  raeume(); $("ladetext").textContent=W("LADE TEXTUREN …");
   const E=M.eintrag; pal=E.pal||{};
   const auftraege=[]; let fertig=0; const merk=p=>{ auftraege.push(p); p.then(()=>{ fertig++; if (meiner===lauf) document.querySelector("#lade i").style.width=(100*fertig/auftraege.length)+"%"; }); };
   for (const t of M.teile){ const T={...t, an:true}; TEILE.push(T);
@@ -307,9 +315,9 @@ function zurueck(){ kam.gier=Math.PI+0.6; kam.nick=0.22; kam.abstand=kam.abstand
 const mass=m=>m>=1?m.toLocaleString("de-DE",{maximumFractionDigits:2})+" m":(m*100).toLocaleString("de-DE",{maximumFractionDigits:1})+" cm";
 function bauTafel(M,E,lo,hi){
   $("tafel").style.display="block"; $("titel").textContent=E.name; document.title=E.name+" – 3D-Katalog";
-  $("unter").textContent=[E.kat,E.art,E.groesse?"Gr. "+E.groesse:"",E.hersteller||""].filter(Boolean).join(" · ").toUpperCase();
+  $("unter").textContent=[W(E.kat),W(E.art),E.groesse?(EN?"Size ":"Gr. ")+E.groesse:"",E.hersteller||""].filter(Boolean).join(" · ").toUpperCase();
   $("pal").innerHTML=["A","B","C"].filter(k=>pal[k]).map(k=>`<i title="Farbe ${k} der Variante" style="background:rgb(${pal[k].farbe.join(",")})"></i>`).join("");
-  const P=$("teile"); P.innerHTML=""; TEILE.forEach(t=>{ const l=document.createElement("label"); l.innerHTML=EMB?`<input type="checkbox" checked> <span class="teilart">${esc(t.art||t.name)}</span><span class="teilname">${esc(t.voll||"")}</span>`:`<input type="checkbox" checked> ${esc(t.name)}`; l.firstChild.onchange=e=>{ t.an=e.target.checked; }; P.appendChild(l); });
+  const P=$("teile"); P.innerHTML=""; TEILE.forEach(t=>{ const l=document.createElement("label"); l.innerHTML=EMB?`<input type="checkbox" checked> <span class="teilart">${esc(W(t.art||t.name))}</span><span class="teilname">${esc(t.voll||"")}</span>`:`<input type="checkbox" checked> ${esc(t.name)}`; l.firstChild.onchange=e=>{ t.an=e.target.checked; }; P.appendChild(l); });
   P.previousElementSibling.style.display=P.style.display=TEILE.length>1?"":"none";
   const dreiecke=M.teile.reduce((s,t)=>s+t.indizes/3,0), punkte=M.teile.reduce((s,t)=>s+t.punkte,0);
   const arten={}; for (const t of M.teile) for (const m of Object.values(t.materialien)) arten[m.art]=(arten[m.art]||0)+1;

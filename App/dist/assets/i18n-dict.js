@@ -8,6 +8,34 @@
   var add = function (o) { for (var k in o) D[k] = o[k]; };
   add({
     // Kopf, Navigation, allgemeine Knöpfe
+    // 6.6.0: Reste im Dossier und in der Filterleiste
+    'Aufträge für Ziele': 'Missions for goals', 'Inaktive Aufträge': 'Inactive missions',
+    'AUFTRAG UND BAUPLAN': 'MISSION AND BLUEPRINT',
+    'DEIN NÄCHSTER AUFTRAG': 'YOUR NEXT MISSION',
+    'DESIGNVORSCHAU / TESTFUND': 'DESIGN PREVIEW / TEST FIND',
+    'Neue Baupläne erhalten': 'New blueprints collected',
+    'Typ (En)': 'Type (EN)',
+    'Typ (De)': 'Type (DE)',
+    'Kein Bild verfügbar': 'No image available',
+    'Technik und Herstellung': 'Specs and crafting',
+    'Quellenprüfung für dieses Item gestartet.': 'Source check started for this item.',
+    'Bild gespeichert und diesem Item eindeutig zugeordnet.': 'Image saved and assigned to this item.',
+    'Bilderordner neu eingelesen.': 'Image folder read again.',
+    'Keine passenden Items.': 'No matching items.',
+    'Wartet auf gültigen Besitzstand': 'Waiting for valid ownership',
+    'Wartet auf OBS': 'Waiting for OBS',
+    'Wird eingeblendet': 'On screen',
+    'Übersprungen': 'Skipped',
+    'Zum Kopieren den angezeigten Text markieren und Strg+C drücken.': 'To copy, select the text shown and press Ctrl+C.',
+    'Testfund bereit. Die laufende OBS-Browserquelle blendet ihn ein.': 'Test find ready. The running OBS browser source will show it.',
+    'Designvorschau mit Testdaten. Kein Eintrag in der Live-Warteschlange.': 'Design preview with test data. No entry in the live queue.',
+    'Die 20 neuesten offenen Funde werden angezeigt. Weitere folgen nach der Zuordnung.': 'Showing the 20 latest open finds. More follow once these are assigned.',
+    'Ungeklärt': 'Unresolved',
+    'Keine eindeutige Auftragszuordnung.': 'No clear mission assignment.',
+    'WAFFEN': 'WEAPONS', 'RÜSTUNG': 'ARMOUR', 'MUNITION': 'AMMUNITION', 'KLEIDUNG': 'CLOTHING', 'WERKZEUGE': 'TOOLS', 'VEHIKEL': 'VEHICLE',
+    'SCMDB-Eintrag ↗': 'SCMDB entry ↗', 'Datenquellen ↗': 'Data sources ↗', 'Weitere Bezugsquellen': 'Other ways to get it',
+    'Verkaufsorte des Items. Ein Kauf schaltet den Bauplan nicht automatisch frei.': 'Where the item is sold. Buying it does not unlock the blueprint.',
+    'Sammelziel setzen': 'Set collection goal', 'Sammelziel entfernen': 'Remove collection goal', 'Nach Anteil sortieren': 'Sort by share',
     'Hauptnavigation': 'Main navigation', 'Archivnavigation': 'Archive navigation', 'ARCHIVZUGRIFF': 'ARCHIVE ACCESS',
     'PERSÖNLICHES ARCHIV': 'PERSONAL ARCHIVE', 'OBS-Studio': 'OBS Studio', 'OBS-STUDIO': 'OBS STUDIO',
     'Direkte OBS-Anbindung öffnen': 'Open direct OBS connection', 'Eigene Itembilder verwalten': 'Manage your own item images',
@@ -122,6 +150,16 @@
     'Schwere Rüstung': 'Heavy armour', 'Mittlere Rüstung': 'Medium armour', 'Leichte Rüstung': 'Light armour',
     'Auftragsprämie': 'Mission reward', 'Bauplan-Pools': 'Blueprint pools', 'Auftrag öffnen ↗': 'Open mission ↗',
     'Zeitlimit': 'Time limit', 'SÖLDNER': 'MERCENARY', 'Söldner': 'Mercenary',
+    'FEHLER BEIM LADEN': 'LOADING FAILED',
+    'DATENQUELLE NICHT ERREICHBAR': 'DATA SOURCE UNREACHABLE',
+    'Keine ausgewählt': 'None selected',
+    'Die benötigten JSON-Dateien konnten nicht geladen werden.': 'The required data files could not be loaded.',
+    'Aktualisierung fehlgeschlagen. Der letzte geladene Bestand bleibt sichtbar.': 'Update failed. The last loaded data stays visible.',
+    'Neue lokale und SCMDB-Daten wurden automatisch eingelesen.': 'New local and SCMDB data was loaded automatically.',
+    'Lokaler Bauplan- und SCMDB-Bestand wurde neu eingelesen.': 'Local blueprint and SCMDB data was reloaded.',
+    'Datenquelle nicht verfügbar': 'Data source unavailable',
+    'Prüfe die Dateien im Ordner data und lade die Seite danach neu.': 'Check the files in the data folder, then reload the page.',
+    'Die Bauplandaten konnten nicht gelesen werden.': 'The blueprint data could not be read.',
     'BILD WIRD GEPRÜFT': 'CHECKING IMAGE', 'passende offene Baupläne': 'matching open blueprints',
     'Bauplan offen': 'Blueprint open', 'Bauplan erhalten': 'Blueprint collected',
     'Für diese Beschreibung liegt keine deutsche Übersetzung vor.': 'Original English description.',
@@ -133,6 +171,11 @@
 
   window.SCBP_I18N_RULES = (window.SCBP_I18N_RULES || []).concat([
     [/^(\d+) \/ (\d+) Items ausgewählt$/, '$1 / $2 items selected'],
+    [/^(\d+) von (\d+) ausgewählt$/, '$1 of $2 selected'],
+    [/^(\d+) ausgewählt$/, '$1 selected'],
+    [/^Suche: (.+)$/, 'Search: $1'],
+    [/^Leicht × · Helm ×$/, 'Light × · Helmet ×'],
+    [/^Filter entfernen: Suche: (.+)$/, 'Remove filter: Search: $1'],
     [/^(\d+) Ergebnisse$/, '$1 results'],
     [/^(\d+) Items werden im Hintergrund neu geprüft\. Das dauert etwa 30 bis 60 Minuten\. Items, die du öffnest, kommen zuerst dran\.$/, '$1 items are being rechecked in the background. This takes about 30 to 60 minutes. Items you open go first.'],
     [/^([\d.]+) Fundorte$/, '$1 locations'],
@@ -273,6 +316,7 @@
     'BELOHNUNGSPOOL': 'REWARD POOL', 'ITEM-CHANCE · BASIS': 'ITEM CHANCE · BASE', 'aus Belohnungspools ·': 'from reward pools ·', 'pro Gruppe': 'per group',
     'Bildspeicher': 'Image storage', 'Permanenter NAS-Bildspeicher': 'Permanent NAS image storage', 'Bild hochladen': 'Upload image', 'Bilderordner neu einlesen': 'Rescan image folder',
     'Item suchen': 'Search item', 'Name, Hersteller oder Item-ID …': 'Name, manufacturer or item ID …', 'Item-Bild anzeigen': 'Show item image',
+    'BILDQUELLE WIRD GEPRÜFT': 'CHECKING IMAGE SOURCE', 'Einstellungen nicht erreichbar.': 'Settings unavailable.',
     'KEIN BILD VERFÜGBAR': 'NO IMAGE AVAILABLE', 'KEIN ITEM-BILD VERFÜGBAR': 'NO ITEM IMAGE AVAILABLE', 'Kein eindeutig zugeordnetes Quellenbild gespeichert.': 'No clearly matched source image stored.',
     'Dauerhaft gespeicherte Quellenbilder': 'Permanently stored source images', 'lokale Bilder': 'local images', 'eindeutig getrennte Items': 'clearly separated items',
     'Ein fester Platz für jedes Bild.': 'A fixed place for every image.', 'DEIN BILD. DAS RICHTIGE ITEM.': 'YOUR IMAGE. THE RIGHT ITEM.', 'Ordnerpfad kopieren': 'Copy folder path',
@@ -449,6 +493,21 @@
     [/^Schließe einen der folgenden Aufträge ab\. Jeder Abschluss würfelt die angezeigten Bauplan-Pools unabhängig voneinander aus\. Sobald du alle Baupläne eines Pools besitzt, liefert dieser Pool keine weiteren Baupläne\. Titel und Beschreibungen verwenden bevorzugt die deutsche Star-Citizen-Sprachdatei\.(?: Angezeigt werden die (\d+) aussichtsreichsten Fundwege\.)?$/,
       function (m, n) { return 'Complete one of the following missions. Each completion rolls the shown blueprint pools independently. Once you own all blueprints of a pool, that pool gives no further blueprints.' + (n ? ' Showing the ' + n + ' most promising sources.' : ''); }],
     [/Game\.log noch nicht vorhanden\. Warte auf den Spielstart\./g, 'Game.log not found yet. Waiting for the game to start.', true],
+    [/Live-Log wird beobachtet\. Historische Funde werden ohne OBS-Meldung (?:übernommen|uebernommen)\./g, 'Watching the live log. Historical finds are added without an OBS alert.', true],
+    [/Zuletzt gelesen:/g, 'Last read:', true],
+    [/Logscanner bereit\./g, 'Log scanner ready.', true],
+    [/Itemkatalog wird aus dem Internet geladen\. Danach werden Game\.log und LogBackups gelesen\./g, 'Loading the item catalog from the internet. Game.log and LogBackups are read after that.', true],
+    [/Historischer Import: (\d+) Dateien gelesen, (\d+) ausstehend\. Neue Live-Zeilen werden bevorzugt\./g, 'Historical import: $1 files read, $2 pending. New live lines come first.', true],
+    [/Windows-Helfer derzeit nicht verbunden/g, 'Windows helper currently not connected', true],
+    [/Konfiguration vom PC gepr(?:ü|ue)ft und (?:ü|ue)bernommen\./g, 'Configuration checked and applied by the PC.', true],
+    [/Wartet auf gepr(?:ü|ue)fte Konfiguration\./g, 'Waiting for a checked configuration.', true],
+    [/ · Ungeklärt$/g, ' · unresolved', true],
+    // Auswahlliste im Logscanner: „Name · Kategorie / Unterkategorie“
+    [/^(.+) · (Kleidung|Munition|Rüstung|Vehikel|Waffen|Werkzeuge) \/ (.+)$/, function (m, name, k, u) {
+      return name + ' · ' + (window.SCBP_I18N[k] || k) + ' / ' + (window.SCBP_I18N[u] || u); }],
+    [/^1 Bauplan$/, '1 blueprint'], [/^(\d+) Baupläne$/, '$1 blueprints'], [/^(TEST|LIVE) · Wartet auf OBS$/, '$1 · Waiting for OBS'], [/^(TEST|LIVE) · Wird eingeblendet$/, '$1 · On screen'], [/^(TEST|LIVE) · Angezeigt$/, '$1 · Shown'], [/^1 Angebote$/, '1 offer'],
+    [/^(\d+) Fundwege$/, '$1 ways to find'], [/^(\d+) Angebote$/, '$1 offers'],
+    [/^Als Favorit merken: (.+)$/, 'Save as favourite: $1'], [/^Favorit entfernen: (.+)$/, 'Remove favourite: $1'],
     [/^Logscanner:/g, 'Log scanner:', true], [/Letzter Kontakt:/g, 'Last contact:', true],
     [/Windows-Helfer verbunden/g, 'Windows helper connected', true],
     [/Katalog und deutsche Aufträge auf der Synology aktualisiert\./g, 'Catalog and German missions updated.', true]
@@ -551,6 +610,27 @@
     [/Deutsche Texte aus Build (\S+) übernommen, soweit unverändert \((\d+) neue oder geänderte Texte noch auf Englisch\)\./g, 'German texts taken from build $1 where unchanged ($2 new or changed texts still in English).', true],
     [/Neue Prüfung alle (\d+) Minuten\./g, 'Checked again every $1 minutes.', true]
   ]);
+  // Hilfe (26.12.2026)
+  add({
+    'Hilfe': 'Help',
+    'Hilfe · SC Blueprint Archive': 'Help · SC Blueprint Archive',
+    'Video-Anleitungen zum Dashboard. Ein Klick auf ein Kapitel startet das Video an dieser Stelle. YouTube wird erst geladen, wenn du ein Video abspielst.': 'Video guides for the dashboard. Click a chapter to start the video at that point. YouTube is only loaded when you play a video.',
+    'Folgt in Kürze': 'Coming soon',
+    'Die Modenschau in 3D': 'The Fashion Show in 3D',
+    'Rüstung und Kleidung an einer 3D-Figur anprobieren, Outfits speichern und den eigenen Charakter laden.': 'Try armor and clothing on a 3D figure, save outfits and load your own character.',
+    'Kapitel': 'Chapters',
+    'Video abspielen': 'Play video',
+    'Auf YouTube öffnen': 'Open on YouTube',
+    'Welcher Auftrag gibt welchen Bauplan?': 'Which mission drops which blueprint?',
+    'Der Einstieg: herunterladen, starten und den passenden Auftrag für einen Bauplan finden.': 'Getting started: download, launch and find the right mission for a blueprint.',
+    'Vom Item zum Bauplan': 'From item to blueprint',
+    'Ein Item suchen, die Bauplan-Details lesen und Sammelziele setzen.': 'Search for an item, read the blueprint details and set collection goals.',
+    'Funde automatisch erfassen': 'Track your finds automatically',
+    'Den Logscanner einrichten, Live-Aufträge als Akte lesen und Funde im Stream zeigen.': 'Set up the log scanner, read live missions as a file and show finds on stream.',
+    'Live-Aufträge als Akte': 'Live missions as a file',
+    '3D-Modelle aus deinem Spiel': '3D models from your game',
+    '3D-Modelle aus deiner eigenen Spielinstallation einrichten, ansehen und wieder löschen.': 'Set up, view and delete 3D models from your own game installation.'
+  });
   // Modenschau (26.12.2026)
   add({
     'Modenschau': 'Fashion show', 'Modenschau · SC Blueprint Archive': 'Fashion show · SC Blueprint Archive', 'Bereich': 'Section',
@@ -573,6 +653,7 @@
     'Der Katalog ließ sich nicht laden.': 'The catalog could not be loaded.', 'Dieser Browser kann kein WebGL 2. Die Figur braucht das.': 'This browser does not support WebGL 2, which the figure needs.'
   });
   window.SCBP_I18N_RULES = (window.SCBP_I18N_RULES || []).concat([
+    [/^Teil (\d+)$/, 'Part $1'],
     [/^([\d.,]+) Teile$/, '$1 pieces'],
     [/^(\d+) Varianten$/, '$1 variants'],
     [/^(\d+) Teile fehlen im Katalog$/, '$1 pieces are missing from the catalog'],

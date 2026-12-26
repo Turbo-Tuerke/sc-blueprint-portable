@@ -272,6 +272,7 @@ class Scanner:
             template=self.instance(m['guid'],template) if template else None
             m['mission']=template;m['matched']=bool(template)
             if template:m.update(title=template.get('title'),description=template.get('description'),translation=template.get('translation'))
+            if template and isinstance(template.get('en'),dict):m['en']={k:template['en'].get(k) for k in ('title','description')}   # 6.6.0: Logscanner-Seite auf Englisch
             if m['start'] and m['end']:
                 try:m['durationSeconds']=(datetime.fromisoformat(m['end'].replace('Z','+00:00'))-datetime.fromisoformat(m['start'].replace('Z','+00:00'))).total_seconds()
                 except ValueError:pass
@@ -310,6 +311,10 @@ class Scanner:
             raw=result.get(field+'Template') or result.get(field) or ''
             result[field+'Template']=raw
             result[field]=re.sub(r'\[([A-Za-z][A-Za-z0-9_|]*)\]',lambda m:tokens.get(m[1].upper(),m[0]),raw)
+        english=result.get('en')
+        if isinstance(english,dict):   # 6.6.0: Ziel und Einsatzort auch in der englischen Fassung einsetzen
+            for field in ('title','description'):
+                if english.get(field):english[field]=re.sub(r'\[(TARGET|LOCATION)\]',lambda m:data.get(m[1].lower()) or m[0],english[field])
         if data.get('title'):result['title']=data['title'];result['titleTemplate']=data['title']
         return result
 
