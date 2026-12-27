@@ -56,7 +56,7 @@ die Rechte bleiben bei den jeweiligen Inhabern.
 | [StarCitizen-Deutsch-INI](https://github.com/rjcncpt/StarCitizen-Deutsch-INI) | Deutsche Item- und Auftragstexte (`scmdb/lang-de.json`) | [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/): Quelle nennen, nicht kommerziell, Bearbeitungen unter gleicher Lizenz. SCMDB nennt für ihre deutschen Texte das [Star Citizen Wiki (Deutsch)](https://star-citizen.wiki/) unter [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); das Dashboard lädt die Datei aus dem Deutsch-INI-Repository, daher gilt die strengere Lizenz. |
 | [Star Citizen Wiki API](https://api.star-citizen.wiki/) / [StarCitizen.tools](https://starcitizen.tools/) | Itembeschreibungen, Bilder | Texte CC BY-SA 4.0; CIG-Bilder © Cloud Imperium; Urheber/Lizenz wird je Bild gespeichert und angezeigt |
 | [Cornerstone](https://finder.cstone.space/) | Verkaufsorte, Bilder | Bedingungen von Cornerstone |
-| [Loot Verse](https://loot-verse.com/) | Itembilder | Spielinhalt © Cloud Imperium. Die Renders sind Werk des Betreibers Oshida; Nutzung durch dieses Werkzeug mit seiner Zustimmung (siehe unten). Bilder nur im eigenen Cache, nicht weitergeben. |
+| [Loot Verse](https://loot-verse.com/) | Itembilder, Fundorte in der Modenschau | Spielinhalt © Cloud Imperium. Die Renders sind Werk des Betreibers Oshida; Nutzung durch dieses Werkzeug mit seiner Zustimmung (siehe unten). Bilder nur im eigenen Cache, nicht weitergeben. |
 
 Nicht mehr genutzt: UEX, CitizenHQ und FleetYards (seit 5.4.0), SC Deutsch Launcher (seit 5.6.0).
 
@@ -79,6 +79,12 @@ Discord-Direktnachricht zugestimmt, dass dieses Werkzeug die Itembilder lädt:
 Adressen `https://loot-verse.com/thumbs/{item}.webp` und
 `https://loot-verse.com/thumbs/small/{item}.webp` (Dateiname des Items, klein
 geschrieben). Der Verlauf ist beim Herausgeber als Nachweis gesichert.
+
+Im Dezember 2026 hat Oshida auf Anfrage auch zugestimmt, dass die Modenschau
+eine Kurzangabe zum Fundort zeigt, auch in der Portable Version: bester Ort, beste Chance je Kiste, Zahl der
+Orte und ob NPCs das Teil tragen. Jede Installation lädt die Daten selbst, einmal je
+Spiel-Patch, und speichert sie nur örtlich. Jede Angabe nennt Loot Verse und verlinkt die Seite
+des Teils. Die Daten liegen nicht im Paket und werden nicht weitergegeben.
 
 ## Öffentlicher Betrieb
 

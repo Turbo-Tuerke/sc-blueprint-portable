@@ -8,6 +8,7 @@ import contextlib
 import json
 import os
 import queue
+import re
 import shutil
 import subprocess
 import sys
@@ -16,6 +17,7 @@ import threading
 import time
 
 RUHE = 120
+TAG, PAUSE = 86400, 6 * 3600                             # Fundorte: nachsehen, ob Loot Verse den Patch schon hat; Abstand nach einem Fehler
 ANZAHL = max(1, min(4, (os.cpu_count() or 4) // 3))
 
 
@@ -178,3 +180,67 @@ class ModenschauLokal:
     def leeren(self):
         self.rezepte, self.fehler = None, ''
         shutil.rmtree(self.ziel, ignore_errors=True)
+
+
+class FundorteLokal:
+    """Fundorte von Loot Verse: einmal je Spiel-Patch lädt sie jede Portable selbst (sc-3d-katalog/tools/fundorte.py) und
+    speichert sie nur hier. Das Einrichten nach einem Patch löscht die alte Datei. Ist Loot Verse dann noch beim alten Stand,
+    wird einmal am Tag nur der Anfang der Seite gelesen, bis die Spielversion passt."""
+
+    def __init__(self, ziel, werkzeuge, darf, spielversion, log=print):
+        """darf(): Quelle eingeschaltet und nicht offline; spielversion(): z. B. „5.0.0“, leer = nicht vergleichen"""
+        self.ziel, self.werkzeuge, self.darf, self.spielversion, self.log = ziel, werkzeuge, darf, spielversion, log
+        self.sperre, self.lauf, self.pause = threading.Lock(), None, 0
+        self.datei, self.kennungen = ziel / 'fundorte.json', ziel / 'kennungen.json'
+
+    def faellig(self):
+        """None = nichts zu tun, sonst die Zusatzangaben für das Werkzeug"""
+        if time.time() < self.pause or not self.kennungen.is_file() or not self.werkzeuge() or not self.darf():
+            return None
+        try:
+            alter = time.time() - self.datei.stat().st_mtime
+        except OSError:
+            return []
+        if alter < TAG:
+            return None
+        soll = self.spielversion()
+        try:
+            hat = json.loads(self.datei.read_text('utf-8')).get('version')
+        except (OSError, ValueError):
+            return []
+        return ['--nur', soll] if soll and hat != soll else None
+
+    def anstossen(self):
+        with self.sperre:
+            if self.lauf and self.lauf.is_alive():
+                return self.lauf
+            extra = self.faellig()
+            if extra is None:
+                return None
+            self.lauf = threading.Thread(target=self._lade, args=(extra,), daemon=True, name='fundorte')
+            self.lauf.start()
+            return self.lauf
+
+    def warte(self, sekunden=25):
+        """vor einer Antwort: beim ersten Mal kurz auf die Daten warten, sonst sofort weiter"""
+        lauf = self.anstossen()
+        if lauf and not self.datei.is_file():
+            lauf.join(sekunden)
+
+    def _lade(self, extra):
+        try:
+            stand = self.kennungen.stat().st_mtime_ns
+            p = subprocess.run([sys.executable, str(self.werkzeuge() / 'fundorte.py'), *extra], env={**os.environ, 'MODENSCHAU_AUSGABE': str(self.ziel)},
+                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300,
+                               creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            text = (p.stdout.decode('utf-8', 'replace').strip().splitlines() or [''])[-1]
+            if p.returncode:
+                raise RuntimeError(text)
+            if self.kennungen.stat().st_mtime_ns != stand:  # inzwischen neu eingerichtet: gehört zum alten Spielstand
+                self.datei.unlink(missing_ok=True)
+            elif self.datei.is_file():
+                os.utime(self.datei)                        # Zeitpunkt der letzten Prüfung
+            self.log(text)
+        except Exception as ex:                             # ohne Fundorte bleibt der Link zu Loot Verse
+            self.pause = time.time() + PAUSE
+            self.log(f'Fundorte nicht geladen: {type(ex).__name__}: {ex}'[:300])

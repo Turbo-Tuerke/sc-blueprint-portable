@@ -1,6 +1,6 @@
 """Modenschau in der Portable: alles aus der eigenen Data.p4k des Spielers, erst beim Ansehen gebaut.
 
-  python modenschau_lokal.py einrichten     Kataloge schreiben (katalog*.json, charakter*.json, rezepte.json), noch keine Modelle
+  python modenschau_lokal.py einrichten     Kataloge schreiben (katalog*.json, charakter*.json, rezepte.json, kennungen.json), noch keine Modelle
   python modenschau_lokal.py dienst         Aufträge von der Standardeingabe: je Zeile {"modell": id} oder {"textur": name}, Antwort {"ok": true}
 
 Aufgerufen von scbp/modenschau_lokal.py des Dashboards. SC_P4K, SC3D_ARBEIT und MODENSCHAU_AUSGABE müssen gesetzt sein; im
@@ -175,6 +175,7 @@ def einrichten():
     for g in rohe:
         CH.fertig(haus.a, haus, gelesen[g], lambda x: M.schluessel(*x) if x and modelle["charakter"].get(M.schluessel(*x)) else None, g, stand)
     MS.schreib_json(REZEPTE, {"modelle": rezepte, "bilder": {k[4:]: v[0] for k, v in haus.bilder.items() if v}})
+    MS.kennungen(dc)                                       # für Verkaufsorte und Fundorte
     melde(anteil=1, fertig=True)
 
 

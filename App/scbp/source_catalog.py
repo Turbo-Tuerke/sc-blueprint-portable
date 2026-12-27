@@ -15,8 +15,8 @@ from .mission_context import build_context, resolve_tokens
 
 SOURCE_SCHEMA = 14   # 11: translatedMissionLinks im _meta, 12: materialLocations (Fundorte aus mining_data), 13: ohne Launcher, 14: englische Vorlagen und Kontext
 # 6.1.3: Stand der Bauregeln. Hochzählen, wenn derselbe Datenstand anders gebaut wird
-# (sonst nimmt refresh() den alten Snapshot unverändert weiter). 2 = PTU→LIVE-Übernahme (6.1.2), 3 = Textfassungen und Auftragsarten (6.1.4).
-BUILD_RULES = 3
+# (sonst nimmt refresh() den alten Snapshot unverändert weiter). 2 = PTU→LIVE-Übernahme (6.1.2), 3 = Textfassungen und Auftragsarten (6.1.4), 4 = einheitliche Schreibweise der Auftraggeber.
+BUILD_RULES = 4
 KEY_TABLE_PATH = Path(__file__).resolve().parent / 'key_table.json'
 # 6.0.13: Prüfsummen der englischen Texte früherer Builds (keine Texte), für Installationen ohne deren Dateien.
 # Erzeugt von tools/translation-baseline.py.
@@ -156,6 +156,12 @@ def select_version(versions, channel):
     if not matches:raise ValueError('Keine passende SCMDB-Version für '+channel+'.')
     # SCMDB orders the newest snapshots first; never silently select a different channel.
     return matches[0]['version']
+
+
+def contractor_spellings(contracts):
+    """Auftraggeber stehen im Spiel teils zusätzlich in Großbuchstaben (RED WIND LINEHAUL); es gilt die normale Schreibweise, falls es sie gibt."""
+    names=(text(c.get('contractorName')) for c in contracts)
+    return {n.upper():n for n in names if n and n!=n.upper()}
 
 
 def translate(contract, field, keys, fallback=''):
@@ -352,6 +358,7 @@ def build_snapshot(crafting, profiles, contracts, language, seed, limit=12, fixe
             guid=entry.get('blueprintRecord')
             if guid:eligible.add(guid);pool_links.setdefault(guid,set()).add(ident)
     missions=[];links={}
+    spellings=contractor_spellings(contracts['contracts']+contracts.get('legacyContracts',[]))
     type_names=mission_type_names(contracts,keys)
     for c in contracts['contracts']+contracts.get('legacyContracts',[]):
         pools=[]
@@ -368,6 +375,8 @@ def build_snapshot(crafting, profiles, contracts, language, seed, limit=12, fixe
             if source=='missionType' and not changed and original in type_names:value,changed=type_names[original],True
             # 6.1.4: Grußformel ohne Wert nicht als leeren Platzhalter zeigen (im englischen Text steht sie dort auch nicht).
             if changed and '[SIGN_OFF]' in value and '[SIGN_OFF]' not in original and 'Contractor|SignOff' not in (c.get('tokenSubstitutions') or {}):value=value.replace('[SIGN_OFF]','').strip()
+            if target=='contractor':
+                value,original=spellings.get(value,value),spellings.get(original,original);changed=changed and value!=original
             m[target]=value;m[target+'Original']=original if changed else None;translation[target+'Key']=key
             english[target]=original
             if changed:translated.append(target)

@@ -3,7 +3,8 @@
   python tools/modenschau.py katalog          Verzeichnis aller Teile lesen (roh.json)
   python tools/modenschau.py ziehen           fehlende Modelle ziehen          --suche testudo  --jobs 12  --neu  --frei 8
   python tools/modenschau.py fertig           katalog.json für die Seite schreiben (nur Teile mit gezogenem Modell)
-  python tools/modenschau.py alles            alle drei Schritte
+  python tools/modenschau.py kennungen        kennungen.json schreiben: Klasse -> UUID des Gegenstands, damit das Dashboard Verkaufsorte nachschlagen kann
+  python tools/modenschau.py alles            alle vier Schritte
 
 Ziel ist MODENSCHAU_AUSGABE (Vorgabe pfad-fehlt). Das Dashboard liest daraus
 media/modenschau/katalog.json (Mann), katalog-frau.json (Frau) und media/modenschau/daten/(modell|geo|tex)/… (gemeinsam)
@@ -30,6 +31,7 @@ import shutil
 import struct
 import sys
 import time
+import uuid
 
 os.environ["SC3D_AUSGABE"] = os.environ.get("MODENSCHAU_AUSGABE", "pfad-fehlt")
 os.environ.setdefault("SC_P4K", "pfad-fehlt")
@@ -482,9 +484,28 @@ def _fertig(geschlecht, st, hole, arch):
     return out, doppelt
 
 
+def uuid_text(g):
+    """Kennung, wie sie außerhalb des Spiels üblich ist (Wiki, Cornerstone). guid_str in dcb.py schreibt die beiden Hälften in der Reihenfolge der Datei."""
+    b = uuid.UUID(g).bytes_le if isinstance(g, str) else bytes(g)
+    return str(uuid.UUID(bytes=b[7::-1] + b[:7:-1]))
+
+
+def kennungen(dc=None):
+    import dcb
+    gesucht = {k for g in GESCHLECHTER for f in (lies_json(datei("katalog", g)) or {}).get("formen", []) for v in f["v"] for k in [v["k"], *v.get("a", [])]}
+    dc, aus = dc or dcb.DataCore(), {}
+    for name, _f, _t, si, guid, _i, _o in dc.records:
+        if dc.sname(si) == "EntityClassDefinition":
+            k = dc.t2(name).split(".", 1)[-1]
+            if k in gesucht:
+                aus[k] = uuid_text(guid)
+    schreib_json(AUS / "kennungen.json", dict(sorted(aus.items())))
+    print("Kennungen:", len(aus), "von", len(gesucht))
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("befehl", choices=["katalog", "ziehen", "fertig", "alles"])
+    p.add_argument("befehl", choices=["katalog", "ziehen", "fertig", "kennungen", "alles"])
     p.add_argument("--suche")
     p.add_argument("--jobs", type=int, default=(os.cpu_count() or 4) // 2)
     p.add_argument("--neu", action="store_true")
@@ -493,7 +514,7 @@ def main():
     p.add_argument("--frei", type=float, default=8)
     a = p.parse_args()
     einstellungen.pruefe()
-    for name, tun in (("katalog", lambda: katalog()), ("ziehen", lambda: ziehen(a)), ("fertig", lambda: fertig(a))):
+    for name, tun in (("katalog", lambda: katalog()), ("ziehen", lambda: ziehen(a)), ("fertig", lambda: fertig(a)), ("kennungen", kennungen)):
         if a.befehl in (name, "alles"):
             tun()
 

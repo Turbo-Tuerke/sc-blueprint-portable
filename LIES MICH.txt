@@ -1,4 +1,4 @@
-﻿SC BLUEPRINT DASHBOARD 6.6.0 - PORTABLE VERSION FUER WINDOWS (64 BIT)
+﻿SC BLUEPRINT DASHBOARD 6.8.0 - PORTABLE VERSION FUER WINDOWS (64 BIT)
 
 START
 1. ZIP vollstaendig in einen eigenen Ordner entpacken (nicht direkt aus dem ZIP starten).
@@ -24,7 +24,8 @@ Oben rechts mit der deutschen oder englischen Flagge umschalten. Deutsch ist Sta
 MODENSCHAU
 Ruestung und Kleidung an einer 3D-Figur ansehen, auch mit eigenem Charakter. Beim ersten Oeffnen
 "Jetzt einrichten" klicken (etwa eine Minute). Alles kommt aus der eigenen Data.p4k, im Paket
-liegen keine 3D-Modelle.
+liegen keine 3D-Modelle. Zu jedem angezogenen Teil steht, wo es zu kaufen ist (Cornerstone) oder wo es
+am ehesten liegt (Loot Verse). Dafuer ist Internet noetig.
 
 OBS
 Browserquelle: http://127.0.0.1:8188/obs.html (nur auf diesem PC erreichbar).

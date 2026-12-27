@@ -13,7 +13,7 @@
           ['0:00', 'Welcher Auftrag gibt welchen Bauplan'], ['0:11', 'Download und erster Start'], ['0:58', 'Blueprint Aufträge'],
           ['1:59', 'Ein Auftrag im Detail'], ['3:08', 'Aufträge filtern'], ['3:59', 'Alle Aufträge'],
           ['4:26', 'Wie es weitergeht']] },
-      en: { id: 'yzOUlh28kwc', dauer: '4:37', ab: '2026-12-28T00:00Z', kapitel: [
+      en: { id: 'yzOUlh28kwc', dauer: '4:37', ab: '2026-12-27T00:00Z', kapitel: [
           ['0:00', 'Which mission drops which blueprint'], ['0:10', 'Download and first start'], ['0:55', 'Blueprint missions'],
           ['1:49', 'One mission in detail'], ['2:49', 'Filtering missions'], ['3:32', 'All missions'], ['3:55', 'What\'s next']] } },
     { nr: 2, titel: 'Vom Item zum Bauplan',
@@ -22,7 +22,7 @@
           ['0:00', 'Vom Item zum Bauplan'], ['0:10', 'Was das Dashboard ist'], ['1:18', 'Item suchen'], ['2:21', 'Filter setzen'],
           ['3:28', 'Bauplan-Details'], ['4:48', 'Welcher Auftrag gibt welchen Bauplan'], ['5:53', 'Sammelziele'],
           ['6:54', 'Tipps und Download']] },
-      en: { id: 'RJlQ9h0JGes', dauer: '6:45', ab: '2026-12-29T00:00Z', kapitel: [
+      en: { id: 'RJlQ9h0JGes', dauer: '6:45', ab: '2026-12-28T00:00Z', kapitel: [
           ['0:00', 'From item to blueprint'], ['0:09', 'What the dashboard is'], ['1:11', 'Finding an item'],
           ['2:11', 'Setting filters'], ['3:07', 'Blueprint details'], ['4:13', 'Your own missions'], ['5:08', 'Collection goals'],
           ['5:57', 'Tips and download']] } },
@@ -31,7 +31,7 @@
       de: { id: 'Fv8n-a2046w', dauer: '6:29', kapitel: [
           ['0:00', 'Funde automatisch erfassen'], ['0:11', 'Logscanner einrichten'], ['1:19', 'Die Logscanner-Seite'],
           ['2:31', 'Live-Aufträge als Akte'], ['3:56', 'Funde im Stream mit OBS'], ['5:27', 'Einblendung anpassen']] },
-      en: { id: 'RgH-4xPN7Nw', dauer: '5:43', ab: '2026-12-30T00:00Z', kapitel: [
+      en: { id: 'RgH-4xPN7Nw', dauer: '5:43', ab: '2026-12-29T00:00Z', kapitel: [
           ['0:00', 'Track your finds automatically'], ['0:08', 'Setting up the log scanner'], ['1:09', 'The log scanner page'],
           ['2:15', 'Live missions as files'], ['3:30', 'Finds on stream with OBS'], ['4:48', 'Adjusting the overlay']] } },
     { nr: 4, titel: '3D-Modelle aus deinem Spiel',
@@ -40,7 +40,7 @@
           ['0:00', '3D-Modelle aus deinem Spiel'], ['0:12', 'Was neu ist'], ['0:47', '3D-Modelle einrichten'],
           ['1:45', 'Ein Modell ansehen'], ['2:38', 'Waffen, Rüstung, Bauteile'], ['3:25', 'Speicher und Spiel-Patch'],
           ['3:54', 'Download']] },
-      en: { id: 'VFjn49K_8Ds', dauer: '3:19', ab: '2026-12-31T00:00Z', kapitel: [
+      en: { id: 'VFjn49K_8Ds', dauer: '3:19', ab: '2026-12-30T00:00Z', kapitel: [
           ['0:00', '3D models from your game'], ['0:07', 'Before you start'], ['0:36', 'Setting up the 3D models'],
           ['1:22', 'Viewing a model'], ['2:07', 'Weapons, armor, components'], ['2:31', 'Storage and game patches'],
           ['2:56', 'Download']] } },
@@ -50,7 +50,7 @@
           ['0:00', 'Willkommen zur Modenschau'], ['0:10', 'Der Laufsteg wird aufgebaut'], ['0:40', 'Look eins: Der Türsteher'],
           ['1:20', 'Look zwei: Die Farbberatung'], ['1:57', 'Look drei: Der feine Herr'], ['2:31', 'Look vier: Die Pilotin'],
           ['3:02', 'Look fünf: Der Fehlgriff'], ['3:37', 'Der Stargast'], ['4:11', 'Das Finale']] },
-      en: { id: 'bpkep-BVvAA', dauer: '4:37', ab: '2027-01-01T00:00Z', kapitel: [
+      en: { id: 'bpkep-BVvAA', dauer: '4:37', ab: '2026-12-31T00:00Z', kapitel: [
           ['0:00', 'Welcome to the Fashion Show'], ['0:10', 'Building the runway'], ['0:38', 'Look one: The Bouncer'],
           ['1:18', 'Look two: The Color Consultation'], ['1:55', 'Look three: The Fine Gentleman'],
           ['2:28', 'Look four: The Pilot'], ['2:58', 'Look five: The Mistake'], ['3:34', 'The Star Guest'],

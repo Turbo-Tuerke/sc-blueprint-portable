@@ -23,6 +23,7 @@ from scbp.source_catalog import SourceCatalog
 from scbp import standalone as standalone_mode
 from scbp import outfits as outfit_regeln
 from scbp import charaktere as charakter_regeln
+from scbp.verkaufsorte import Verkaufsorte
 from scbp.update_check import UpdateCheck
 from scbp.update_install import Installer
 
@@ -30,7 +31,7 @@ ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get('SCBP_DATA', ROOT / 'data'))
 STATE = Path(os.environ.get('SCBP_STATE', ROOT / 'state'))
 MEDIA = Path(os.environ.get('SCBP_MEDIA', ROOT / 'media'))
-VERSION = '6.6.0'
+VERSION = '6.8.0'
 # 5.0: SCBP_MODE=standalone -> Einzelversion für Windows/Bazzite (kein NAS, integrierter Log-Leser)
 STANDALONE = os.environ.get('SCBP_MODE','').lower()=='standalone'
 THEMES = ['aurum','polaris','sentinel','obsidian','atlas','vanguard','aurora','eclipse','forge','meridian','halo','nocturne']
@@ -249,7 +250,8 @@ def services():
    try:
     if cat.items:scanner.name_index()
    except Exception:pass
-   SERVICES={'catalog':cat,'media':media,'alerts':alerts,'scanner':scanner,'sources':source};media.start()
+   verkauf=Verkaufsorte(MEDIA/'modenschau/kennungen.json',media.fetcher,lambda:config()['settings'],(lambda:fundorte_lokal().warte()) if STANDALONE else None)
+   SERVICES={'verkaufsorte':verkauf,'catalog':cat,'media':media,'alerts':alerts,'scanner':scanner,'sources':source};media.start()
   return SERVICES
 
 def collection():
@@ -417,6 +419,22 @@ def lokal3d():
 def lokal3d_p4k():
     from scbp.lokal3d import p4k_pfad
     paths=config()['settings']['paths'];return p4k_pfad(paths.get('scRoot'),paths.get('channel'))
+FUNDORTE=[None]
+def fundorte_lokal():
+    """Portable: Fundorte von Loot Verse, je Spiel-Patch einmal selbst geladen"""
+    l=lokal3d()
+    with LOKAL3D_LOCK:
+        if FUNDORTE[0] is None:
+            from scbp.modenschau_lokal import FundorteLokal
+            from scbp.lokal3d import werkzeuge
+            def darf():
+                q=config()['settings']['providers'];return bool(q.get('lootverse')) and not q.get('offline')
+            def spielversion():   # Loot Verse führt nur LIVE
+                p=lokal3d_p4k()
+                if p.parent.name.upper()!='LIVE':return ''
+                m=re.search(r'(\d+\.\d+\.\d+)$',str((read_json(p.with_name('build_manifest.id'),{}).get('Data') or {}).get('Branch') or ''));return m[1] if m else ''
+            FUNDORTE[0]=FundorteLokal(l.modenschau.ziel,werkzeuge,darf,spielversion,lambda t:print(t,flush=True))
+        return FUNDORTE[0]
 def lokal3d_pruefen():
     """nach einem Spiel-Patch (andere Data.p4k) von selbst neu einrichten, sonst neue Dashboard-Items zuordnen"""
     l=lokal3d();p4k=lokal3d_p4k();st=l.status(p4k)
@@ -541,6 +559,7 @@ class Handler(SimpleHTTPRequestHandler):
    try:
     lokal3d_pruefen()
     if lokal3d().status(lokal3d_p4k())['laeuft']:return self.reply({'fehler':'Die Modenschau wird gerade eingerichtet.'},404)
+    fundorte_lokal().anstossen()
    except Exception as exc:print('Modenschau lokal: Prüfung fehlgeschlagen: '+str(exc)[:200],flush=True)
   if STANDALONE and re.fullmatch(r'modell/[0-9a-f]{16}\.json|daten/tex/[A-Za-z0-9_-]{1,150}\.webp',rel):
    try:lokal3d().modenschau.hole(lokal3d_p4k(),rel)
@@ -578,6 +597,10 @@ class Handler(SimpleHTTPRequestHandler):
    if path in ['/healthz','/health']:return self.reply({'ok':True,'version':VERSION,'mode':'standalone' if STANDALONE else 'nas'})
    if path.startswith('/3d/') and len(path)>4:return self.serve_3d(path[4:],q)
    if path.startswith('/modenschau/'):return self.serve_modenschau(path[12:],q)
+   if path=='/api/modenschau/verkauf':
+    klasse=q.get('klasse',[''])[0]
+    if not re.fullmatch(r'[A-Za-z0-9_.-]{1,120}',klasse):return self.reply({'fehler':'Ungültiges Teil.'},400)
+    return self.reply(services()['verkaufsorte'].suche(klasse))
    if path=='/api/charaktere':return self.reply({'charaktere':charakter_regeln.lese(read_json(STATE/'charaktere.json',{}))})
    if path=='/api/outfits':return self.reply({'outfits':outfit_regeln.lese(read_json(STATE/'outfits.json',{}))})
    if path=='/api/3d-lokal':

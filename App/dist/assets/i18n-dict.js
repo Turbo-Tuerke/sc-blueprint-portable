@@ -453,7 +453,7 @@
       'SCMDB provides ways to find and reward pools. The German language file adds missions and sources. Images are matched via UUID-checked wiki pages or Cornerstone and stored permanently. Missing translations stay visible.',
     'SCMDB liefert Fundwege und Belohnungs-Pools. Die deutsche Sprachdatei ergänzt Aufträge und Quellen. Bilder werden über UUID-geprüfte Wiki-Seiten, Cornerstone oder Loot Verse (Klassenname aus den Spieldateien) zugeordnet und dauerhaft gespeichert. Fehlende Übersetzungen bleiben erkennbar.':
       'SCMDB provides ways to find and reward pools. The German language file adds missions and sources. Images are matched via UUID-checked wiki pages, Cornerstone or Loot Verse (class name from the game files) and stored permanently. Missing translations stay visible.',
-    'Loot Verse · Itembilder': 'Loot Verse · item images',
+    'Loot Verse · Itembilder & Fundorte': 'Loot Verse · item images & loot locations',
     'Renders aus den Spieldateien, zugeordnet über den Klassennamen des Items. Genutzt mit Zustimmung des Betreibers (Oshida).': 'Renders from the game files, matched by the item class name. Used with permission of the operator (Oshida).',
     'Bildarchiv & eigene Bilder ↗': 'Image archive & own images ↗', 'Vorschau · noch nicht gespeichert': 'Preview · not saved yet',
     // OBS, Logscanner, Bilder, Live
@@ -649,6 +649,9 @@
     'Oberkörper': 'Upper body', 'Füße': 'Feet', 'Drehen': 'Rotate', 'Auswahl': 'Selection', 'Name suchen …': 'Search by name …', 'Name suchen': 'Search by name',
     'Kein Teil mit diesem Namen.': 'No piece with this name.', 'Torso': 'Core', 'Unteranzug': 'Undersuit',
     'Kopfbedeckung': 'Headwear', 'Brille': 'Eyewear', 'Oberteil': 'Shirt', 'Jacke': 'Jacket', 'Hose': 'Pants',
+    'Verkaufsorte werden geladen …': 'Loading shops …', 'Nicht im Laden erhältlich': 'Not sold in shops', 'Fundorte bei Loot Verse ansehen ↗': 'See loot locations on Loot Verse ↗', 'Quelle: Loot Verse ↗': 'Source: Loot Verse ↗',
+    'Bester Fundort': 'Best place to find it', 'Nur bei NPCs zu finden': 'Only found on NPCs', 'Kein fester Fundort bekannt': 'No known fixed location', '1 Fundort': '1 location', '1 Fundort, auch bei NPCs': '1 location, also on NPCs', 'Verkaufsorte gerade nicht abrufbar': 'Shops currently unavailable',
+    'Keine Angabe zu Verkaufsorten': 'No shop information', '1 Ort': '1 shop', 'Quelle: Cornerstone ↗': 'Source: Cornerstone ↗', '1 Angebot': '1 offer',
     '1 Teil': '1 piece', '1 Teil fehlt im Katalog': '1 piece is missing from the catalog', 'Die 3D-Teile für die Modenschau sind noch nicht eingerichtet.': 'The 3D pieces for the fashion show are not set up yet.',
     'Der Katalog ließ sich nicht laden.': 'The catalog could not be loaded.', 'Dieser Browser kann kein WebGL 2. Die Figur braucht das.': 'This browser does not support WebGL 2, which the figure needs.'
   });
@@ -656,6 +659,15 @@
     [/^Teil (\d+)$/, 'Part $1'],
     [/^([\d.,]+) Teile$/, '$1 pieces'],
     [/^(\d+) Varianten$/, '$1 variants'],
+    [/^ab ([\d.,]+) aUEC$/, 'from $1 aUEC'],
+    [/^(\d+) Orte$/, '$1 shops'],
+    [/^(\d+) weitere Orte$/, '$1 more shops'],
+    [/^([\d.,]+) Fundorte$/, '$1 locations'],
+    [/^([\d.,]+) Fundorte, auch bei NPCs$/, '$1 locations, also on NPCs'],
+    [/^Beste Kiste: (.+)$/, 'Best crate: $1'],
+    [/^(.+) Chance, wenn du alle ([\d.,]+) Stellen absuchst$/, '$1 chance if you check all $2 spots'],
+    [/^(.+) Chance, wenn du die eine Stelle absuchst$/, '$1 chance if you check the one spot'],
+    [/^Stand ([\d./]+)$/, 'As of $1'],
     [/^(\d+) Teile fehlen im Katalog$/, '$1 pieces are missing from the catalog'],
     [/^Nicht geladen: (.+)$/, 'Not loaded: $1'],
     [/^Für diese Figur nicht im Spiel: (.+)$/, 'Not in the game for this figure: $1']

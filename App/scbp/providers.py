@@ -121,7 +121,7 @@ class Fetcher:
         images=[]
         if parser.image and re.fullmatch(r'https://cstone\.space/uifimages/'+re.escape(item['uuid'])+r'\.(?:png|jpe?g|webp)',parser.image,re.I):
             images=[{'url':parser.image,'original':parser.image,'source':'Cornerstone','sourceUrl':url,'verifiedUuid':item['uuid'],'proof':url}]
-        shops=[{'location':r[0],'priceText':r[1]+' aUEC','updatedAt':r[2] if len(r)>2 else ''} for r in parser.rows if len(r)>=2]
+        shops=[{'location':r[0],'priceText':r[1]+' aUEC','updatedAt':r[2] if len(r)>2 else ''} for r in parser.rows if len(r)>=2 and re.search(r'\d',r[1])]   # „Not Sold directly or at all.“ steht als Zeile ohne Preis da
         return {'found':True,'shops':shops,'images':images,'url':url,'mode':'Öffentliche Itemseite · kein zugesicherter API-Vertrag'}
 
 class CornerstoneParser(HTMLParser):

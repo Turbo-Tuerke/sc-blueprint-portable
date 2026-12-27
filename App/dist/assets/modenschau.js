@@ -82,12 +82,55 @@
 
   /* ---------- Linke Spalte: Körperstellen ---------- */
   function farbpunkte(v) { return `<span class="md-farbe" style="--a:${esc(v.f[0])};--b:${esc(v.f[1] || v.f[0])}"></span>`; }
+  /* ---------- Verkaufsorte im Verse (nur NAS): eine Zeile je angezogenem Teil, aufklappbar ---------- */
+  const KAUF = { fertig: new Map(), auf: new Set(), alle: new Set(), aus: false, uhr: 0 };
+  const zahl = n => n.toLocaleString(document.documentElement.lang === 'en' ? 'en-GB' : 'de-DE');
+  const tag = d => new Date(d + 'T12:00:00').toLocaleDateString(document.documentElement.lang === 'en' ? 'en-GB' : 'de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  /* Bester Fundort laut Loot Verse. Eigennamen bleiben wie im Spiel, nur Sammelbegriffe sind übersetzt */
+  const ORTSART = { 'Colonial outposts': 'Kolonialaußenposten', 'Caves': 'Höhlen', 'Derelict ships': 'Verlassene Schiffe', 'Derelict settlements': 'Verlassene Siedlungen', 'Derelict Outpost': 'Verlassener Außenposten', 'Campsite': 'Lagerplatz' };
+  const prozent = x => { const en = document.documentElement.lang === 'en', v = x * 100; if (v > 99.5) return en ? '>99%' : '> 99 %'; const n = v >= 10 ? 0 : v >= 1 ? 1 : 2; return v < .01 ? (en ? '<0.01%' : '< 0,01 %') : v.toLocaleString(en ? 'en-GB' : 'de-DE', { minimumFractionDigits: n, maximumFractionDigits: n }) + (en ? '%' : ' %'); };
+  function fundzeile(f) {
+    if (!f) return '';
+    if (!f.ort) return `<small>${f.npc ? 'Nur bei NPCs zu finden' : 'Kein fester Fundort bekannt'}</small>`;
+    const name = f.ort[f.ort.length - 1], gegend = f.ort[f.ort.length - 2];
+    return `<div class="md-fund"><small>Bester Fundort</small><b data-i18n-skip>${esc(document.documentElement.lang === 'en' ? name : ORTSART[name] || name)}${gegend ? ` (${esc(gegend)})` : ''}</b><small>${prozent(f.alle)} Chance, wenn du ${f.stellen === 1 ? 'die eine Stelle' : `alle ${zahl(f.stellen)} Stellen`} absuchst</small><small>Beste Kiste: ${prozent(f.kiste)}</small><small>${f.orte === 1 ? '1 Fundort' : zahl(f.orte) + ' Fundorte'}${f.npc ? ', auch bei NPCs' : ''}</small></div>`;
+  }
+  function kaufzeile(k) {
+    const r = KAUF.fertig.get(k); if (!r) return '<small>Verkaufsorte werden geladen …</small>';
+    if (r.zustand === 'keine') return `<small>Nicht im Laden erhältlich</small>${fundzeile(r.fund)}${r.fund && !r.fund.seite ? '' : `<a class="md-fundort" href="https://loot-verse.com/#item-${encodeURIComponent(k.toLowerCase())}" target="_blank" rel="noopener noreferrer">${r.fund ? 'Quelle: Loot Verse ↗' : 'Fundorte bei Loot Verse ansehen ↗'}</a>`}`;
+    if (r.zustand === 'fehler') return '<small>Verkaufsorte gerade nicht abrufbar</small>';
+    if (r.zustand !== 'laden') return '<small>Keine Angabe zu Verkaufsorten</small>';
+    const o = r.orte, auf = KAUF.auf.has(k), viele = o.length > 5 && !KAUF.alle.has(k);
+    return `<button type="button" class="md-kaufkopf" data-kauf="${esc(k)}" aria-expanded="${auf}"><span><em>${o.length > 1 && o[0].preis < o[o.length - 1].preis ? 'ab ' : ''}${zahl(o[0].preis)} aUEC</em><span data-i18n-skip>${esc(o[0].ort)}</span></span><span class="md-kaufzahl">${o.length === 1 ? '1 Ort' : o.length + ' Orte'}</span></button>${auf ? `<div class="md-orte">${(viele ? o.slice(0, 4) : o).map(x => `<div title="${esc(x.ganz)}"><span><b data-i18n-skip>${esc(x.laden)}</b><small data-i18n-skip>${esc(x.ort)}${x.gegend && x.gegend !== x.ort ? ` (${esc(x.gegend)})` : ''}</small>${x.stand ? `<small>Stand ${tag(x.stand)}</small>` : ''}</span><strong data-i18n-skip>${zahl(x.preis)} aUEC</strong></div>`).join('')}${viele ? `<button type="button" class="md-klein" data-kaufalle="${esc(k)}">${o.length - 4} weitere Orte</button>` : ''}<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">Quelle: Cornerstone ↗</a></div>` : ''}`;
+  }
+  function zeigeKauf(k) { for (const d of document.querySelectorAll('.md-kauf')) if (KAUF.aus) d.remove(); else if (d.dataset.teil === k) d.innerHTML = kaufzeile(k); }
+  /* erst fragen, wenn die Auswahl kurz steht: beim Durchklicken der Varianten soll nicht jede abgefragt werden */
+  function holeKauf() {
+    clearTimeout(KAUF.uhr); if (KAUF.aus) return;
+    KAUF.uhr = setTimeout(() => {
+      for (const k of Object.values(S.an[S.bereich])) {
+        const alt = KAUF.fertig.get(k); if (KAUF.fertig.has(k) && !(alt && alt.zustand === 'fehler' && Date.now() - alt.um > 60000)) continue;
+        KAUF.fertig.set(k, null);
+        fetch('/api/modenschau/verkauf?klasse=' + encodeURIComponent(k)).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(() => ({ zustand: 'fehler' })).then(r => {
+          KAUF.fertig.set(k, { ...r, um: Date.now() }); if (r.zustand === 'aus') KAUF.aus = true; zeigeKauf(k);
+        });
+      }
+    }, 600);
+  }
+  function klickKauf(e) {
+    const kopf = e.target.closest('[data-kauf]'), alle = e.target.closest('[data-kaufalle]'), k = kopf ? kopf.dataset.kauf : alle && alle.dataset.kaufalle; if (!k) return false;
+    if (alle) KAUF.alle.add(k); else if (!KAUF.auf.delete(k)) KAUF.auf.add(k);
+    zeigeKauf(k); const b = [...document.querySelectorAll('[data-kauf]')].find(x => x.dataset.kauf === k); if (b) b.focus({ preventScroll: true });
+    return true;
+  }
+
   function zeigeFelder() {
     const an = S.an[S.bereich], sicht = lage(S.bereich);
     $('mdFelder').innerHTML = FELDER[S.bereich].map(f => {
       const t = nachKlasse.get(an[f]), weg = t && !sicht.has('teil:' + f);
-      return `<li class="${S.feld[S.bereich] === f ? 'ist-gewaehlt' : ''}"><button type="button" class="md-feld" data-feld="${f}" aria-pressed="${S.feld[S.bereich] === f}">${t ? farbpunkte(t.v) : '<span class="md-farbe ist-leer"></span>'}<span><small>${FELDTEXT[f]}</small>${t ? `<b data-i18n-skip>${esc(t.v.n)}</b>` : '<b class="md-nichts">Nichts angezogen</b>'}${weg ? '<em>Verdeckt</em>' : ''}</span></button>${t ? `<button type="button" class="md-weg" data-weg="${f}" aria-label="Ausziehen" title="Ausziehen">×</button>` : ''}</li>`;
+      return `<li class="${S.feld[S.bereich] === f ? 'ist-gewaehlt' : ''}"><button type="button" class="md-feld" data-feld="${f}" aria-pressed="${S.feld[S.bereich] === f}">${t ? farbpunkte(t.v) : '<span class="md-farbe ist-leer"></span>'}<span><small>${FELDTEXT[f]}</small>${t ? `<b data-i18n-skip>${esc(t.v.n)}</b>` : '<b class="md-nichts">Nichts angezogen</b>'}${weg ? '<em>Verdeckt</em>' : ''}</span></button>${t ? `<button type="button" class="md-weg" data-weg="${f}" aria-label="Ausziehen" title="Ausziehen">×</button>${KAUF.aus ? '' : `<div class="md-kauf" data-teil="${esc(an[f])}">${kaufzeile(an[f])}</div>`}` : ''}</li>`;
     }).join('');
+    holeKauf();
     $('mdLeeren').disabled = !Object.keys(an).length; $('mdSpeichern').disabled = !Object.keys(an).length;
     for (const b of document.querySelectorAll('[data-bereich]')) b.setAttribute('aria-pressed', String(b.dataset.bereich === S.bereich));
   }
@@ -192,7 +235,7 @@
   }
   function verbinde() {
     document.querySelector('.md-bereiche').onclick = e => { const b = e.target.closest('[data-bereich]'); if (!b || b.dataset.bereich === S.bereich) return; S.bereich = b.dataset.bereich; meldung(''); waehleFeld(S.feld[S.bereich]); zeigeOutfits(); anziehen(); };
-    $('mdFelder').onclick = e => { const w = e.target.closest('[data-weg]'), f = e.target.closest('[data-feld]'); if (w) { delete S.an[S.bereich][w.dataset.weg]; geaendert(); } else if (f) waehleFeld(f.dataset.feld); };
+    $('mdFelder').onclick = e => { if (klickKauf(e)) return; const w = e.target.closest('[data-weg]'), f = e.target.closest('[data-feld]'); if (w) { delete S.an[S.bereich][w.dataset.weg]; geaendert(); } else if (f) waehleFeld(f.dataset.feld); };
     $('mdListe').onclick = e => {
       const k = e.target.closest('[data-klasse]'), f = e.target.closest('[data-form]');
       if (k) { const i = K.formen.indexOf(nachKlasse.get(k.dataset.klasse).form); if (K.formen[i].v.length > 1) S.offen = i; const y = $('mdListe').scrollTop; trage(k.dataset.klasse); $('mdListe').scrollTop = y; }

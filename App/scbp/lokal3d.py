@@ -32,7 +32,7 @@ from .modenschau_lokal import ModenschauLokal
 # Spieldatenbank und Namenstexte für den Katalog. Alles andere (Skripte, Audio, Spielwerte …) bleibt unberührt.
 ERLAUBT = re.compile(r'(\.(skin|skinm|cgf|cgfm|cga|cgam|cdf|chr|mtl)|_pu_(head|eyes)\.dna|\.dds(\.\d{1,2})?a?|\.dds\.a)$')   # .dds.a: Kopf des Glanzbilds
 KATALOG_DATEIEN = ('game2.dcb', 'localization/english/global.ini')
-VERSION = 3      # Aufbau des lokalen Stands; eine Änderung richtet alles neu ein
+VERSION = 4      # Aufbau des lokalen Stands; eine Änderung richtet alles neu ein
 
 
 def werkzeuge():
