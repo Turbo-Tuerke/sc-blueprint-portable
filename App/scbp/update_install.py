@@ -5,6 +5,7 @@ Aufbau des Programmordners (Wurzel):
     App/, Runtime/                          die von Hand entpackte Grundversion
     Versionen/<Version>/App, Runtime        automatisch geladene Versionen
     Versionen/aktuell.txt                   welche Version Start.cmd startet (fehlt = Grundversion)
+    Installationsanleitung.pdf              liegt auch in App/; eine geladene Version tauscht sie nach dem Start (6.8.3)
 
 Nichts wird im laufenden Betrieb überschrieben. Umgeschaltet wird erst beim Neustart durch
 update_switch.py, das bei einem Fehlstart die vorige Version wieder einträgt und startet.
@@ -26,6 +27,7 @@ from .update_check import parse
 KEEP_PARTS = ('App', 'Runtime')
 REQUIRED = ('App/portable.py', 'App/server.py', 'Runtime/pythonw.exe')
 MAX_BYTES = 200 * 1024 * 1024
+GUIDE = 'Installationsanleitung.pdf'
 
 
 def layout(app_dir):
@@ -179,6 +181,34 @@ class Installer:
                 (shutil.rmtree(path, ignore_errors=True) if path.is_dir() else path.unlink(missing_ok=True))
                 removed.append(path.name)
         return removed
+
+
+    # ---------- Anleitung ----------
+    def refresh_guide(self):
+        """6.8.3: Der Download bringt nur App/ und Runtime/ mit. Eine so geladene Version legt ihre Anleitung deshalb selbst
+        in den Hauptordner, einmal je Fassung: Wer die PDF danach löscht oder beschreibt, behält seinen Stand."""
+        source, target = self.app_dir / GUIDE, self.root / GUIDE
+        marker = self.root / 'Daten' / 'state' / 'anleitung.txt'
+        if not self.running_label or not source.is_file():
+            return False
+        tmp = target.with_suffix('.tmp')
+        try:
+            data = source.read_bytes()
+            digest = hashlib.sha256(data).hexdigest()
+            if marker.is_file() and marker.read_text('utf-8').strip() == digest:
+                return False
+            changed = not target.is_file() or target.read_bytes() != data
+            if changed:
+                tmp.write_bytes(data)
+                os.replace(tmp, target)
+            marker.write_text(digest, 'utf-8')
+            return changed
+        except OSError:   # z. B. gerade im PDF-Leser geöffnet: beim nächsten Start erneut
+            try:
+                tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
+            return False
 
 
 def extract(archive, target):

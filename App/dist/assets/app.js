@@ -555,7 +555,7 @@ function renderOverview() {
   document.getElementById("quickSync").textContent = elements.syncTimestamp.textContent;
   renderSyncBadge();
   const patch = state.catalog?._meta?.version_patch;
-  elements.footerVersion.textContent = patch ? `DASHBOARD 6.8.2 · CATALOG ${String(patch).toUpperCase()}` : "DASHBOARD 6.8.2";
+  elements.footerVersion.textContent = patch ? `DASHBOARD 6.8.3 · CATALOG ${String(patch).toUpperCase()}` : "DASHBOARD 6.8.3";
   renderActivityChart();
 }
 

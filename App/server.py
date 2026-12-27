@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parent
 DATA = Path(os.environ.get('SCBP_DATA', ROOT / 'data'))
 STATE = Path(os.environ.get('SCBP_STATE', ROOT / 'state'))
 MEDIA = Path(os.environ.get('SCBP_MEDIA', ROOT / 'media'))
-VERSION = '6.8.2'
+VERSION = '6.8.3'
 # 5.0: SCBP_MODE=standalone -> Einzelversion für Windows/Bazzite (kein NAS, integrierter Log-Leser)
 STANDALONE = os.environ.get('SCBP_MODE','').lower()=='standalone'
 THEMES = ['aurum','polaris','sentinel','obsidian','atlas','vanguard','aurora','eclipse','forge','meridian','halo','nocturne']
@@ -835,7 +835,7 @@ if __name__=='__main__':
   from scbp import zentrale_report;zentrale_report.start(services,VERSION,STATE)
  port=int(os.environ.get('PORT','8188' if STANDALONE else '8080'))
  if STANDALONE:start_local_agent()
- if STANDALONE and installer().supported():installer().cleanup()
+ if STANDALONE and installer().supported():installer().cleanup();installer().refresh_guide()
  # Einzelversion: nur dieser PC (OBS läuft auf demselben Rechner). Freigabe im Heimnetz mit SCBP_HOST=0.0.0.0.
  host=os.environ.get('SCBP_HOST','127.0.0.1' if STANDALONE else '0.0.0.0')
  print(f'SC Blueprint Dashboard {VERSION} · {"Einzelversion" if STANDALONE else "NAS"} · http://{"127.0.0.1" if host=="0.0.0.0" else host}:{port}/',flush=True)
