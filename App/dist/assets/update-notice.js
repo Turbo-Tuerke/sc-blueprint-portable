@@ -17,12 +17,15 @@
  const api=async(path,body)=>{const r=await fetch(path,{cache:'no-store',method:body?'POST':'GET',headers:body?{'Content-Type':'application/json','X-SC-Request':'dashboard'}:{},body:body?JSON.stringify(body):undefined});
   const v=await r.json().catch(()=>({}));if(!r.ok)throw new Error(v.error||('HTTP '+r.status));return v;};
  let bar=null,timer=0;
+ /* 6.8.1: Flaggen und Übersetzungshinweis schweben oben rechts und lagen über den Knöpfen: sie rücken unter die Leiste */
+ const platz=()=>document.documentElement.style.setProperty('--update-notice-h',(bar?bar.offsetHeight:0)+'px');
+ const waechter=new ResizeObserver(platz);
  function render(html,buttons){
   if(!bar){
    const style=document.createElement('style');
-   style.textContent='#updateNotice{position:sticky;top:0;z-index:1000;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:center;padding:10px 16px;background:#1d0d10;border-bottom:1px solid #e23b3b;color:#f3f3f3;font:14px/1.4 system-ui,sans-serif}#updateNotice a{color:#ff6b6b;font-weight:600}#updateNotice button{background:none;border:1px solid #555;border-radius:6px;color:#ddd;padding:4px 10px;cursor:pointer;font:inherit}#updateNotice button.primary{background:#e23b3b;border-color:#e23b3b;color:#fff;font-weight:600}#updateNotice button:hover{border-color:#e23b3b}';
+   style.textContent='#updateNotice{position:sticky;top:0;z-index:1000;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:center;padding:10px 16px;background:#1d0d10;border-bottom:1px solid #e23b3b;color:#f3f3f3;font:14px/1.4 system-ui,sans-serif}#updateNotice a{color:#ff6b6b;font-weight:600}#updateNotice button{background:none;border:1px solid #555;border-radius:6px;color:#ddd;padding:4px 10px;cursor:pointer;font:inherit}#updateNotice button.primary{background:#e23b3b;border-color:#e23b3b;color:#fff;font-weight:600}#updateNotice button:hover{border-color:#e23b3b}.i18n-flags.floating{top:calc(var(--update-notice-h,0px) + 8px)}';
    document.head.appendChild(style);
-   bar=document.createElement('div');bar.id='updateNotice';bar.setAttribute('role','status');bar.dataset.i18nSkip='';document.body.prepend(bar);
+   bar=document.createElement('div');bar.id='updateNotice';bar.setAttribute('role','status');bar.dataset.i18nSkip='';document.body.prepend(bar);waechter.observe(bar);
   }
   bar.innerHTML=`<span>${html}</span>`;
   for(const b of buttons||[]){
@@ -31,7 +34,7 @@
    el.textContent=b.label;bar.appendChild(el);
   }
  }
- function close(){clearTimeout(timer);bar?.remove();bar=null;}
+ function close(){clearTimeout(timer);waechter.disconnect();bar?.remove();bar=null;platz();}
  const releaseUrl=info=>/^https:\/\/github\.com\//.test(info.url||'')?info.url:'https://github.com/Turbo-Tuerke/sc-blueprint-portable/releases/latest';
  function show(info){
   clearTimeout(timer);
